@@ -119,7 +119,7 @@ export function VehiculosClient({
             borderColor="whiteAlpha.200"
             _hover={{ bg: "whiteAlpha.200" }}
           >
-            Monitor
+            Supervisión GPS
           </Button>
 
           {userLevel <= 2 && (

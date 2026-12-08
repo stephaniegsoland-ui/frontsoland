@@ -1,184 +1,469 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import NextLink from "next/link";
-import { useRouter } from "next/navigation";
 import {
   Box,
   Grid,
   Text,
+  Flex,
   HStack,
   VStack,
   Button,
   Badge,
+  Image as ChakraImage,
 } from "@chakra-ui/react";
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell,
-  Legend,
-} from "recharts";
-import { Shield, Thermometer, Clock, MapPin } from "lucide-react";
+import { AlertTriangle, MapPin, Navigation, Pause, Play, Radio, RotateCcw, Truck } from "lucide-react";
 
-const COLORS = ["#f6ad55", "#38b2ac", "#63b3ed", "#d53f8c"];
+interface Vehicle {
+  id: string;
+  license_plate: string;
+  model: string;
+  status: string;
+  km_actual: number;
+  driver?: Driver | null;
+  photoUrl?: string | null;
+}
 
-export function VehicleMonitorClient() {
-  const [range, setRange] = useState<"7d" | "30d">("7d");
+interface Driver {
+  name: string;
+  email?: string;
+  role?: string;
+}
 
-  // Synthetic demo data — replace with backend calls if desired
-  const kpi = {
-    totalKmToday: 124,
-    fuelAvg: 8.6,
-    tripsToday: 5,
-    pendingMaintenance: 2,
-  };
+interface MapVehicle {
+  id: string;
+  plate: string;
+  model: string;
+  status: string;
+  km: number;
+  driver: Driver | null;
+  photoUrl: string | null;
+  photoIsReference: boolean;
+  route: readonly { lat: number; lng: number }[];
+  isDemo: boolean;
+}
 
-  const trendData = useMemo(() => {
-    const pts = range === "7d" ? 7 : 30;
-    return Array.from({ length: pts }, (_, i) => ({
-      day: `D${i + 1}`,
-      km: Math.round(50 + Math.sin(i / 2) * 12 + i * 2),
-    }));
-  }, [range]);
+interface VehicleMonitorClientProps {
+  vehicles: Vehicle[];
+  error?: string;
+  driverError?: string;
+  photoError?: string;
+}
 
-  const statusPie = useMemo(
-    () => [
-      { name: "Operativo", value: 18 },
-      { name: "Mantenimiento", value: 2 },
-      { name: "Inactivo", value: 1 },
+const DEMO_HILUX_IMAGE = "/toyota-hilux-2025-australia.png";
+
+const DEMO_VEHICLES = [
+  {
+    id: "demo-01",
+    plate: "DEMO-01",
+    model: "Toyota Hilux 2025",
+    route: [
+      { lat: 9.754, lng: -63.192 },
+      { lat: 9.747, lng: -63.184 },
+      { lat: 9.739, lng: -63.177 },
+      { lat: 9.746, lng: -63.169 },
     ],
-    []
-  );
+  },
+  {
+    id: "demo-02",
+    plate: "DEMO-02",
+    model: "Toyota Hilux 2025",
+    route: [
+      { lat: 9.735, lng: -63.205 },
+      { lat: 9.742, lng: -63.197 },
+      { lat: 9.751, lng: -63.19 },
+      { lat: 9.758, lng: -63.181 },
+    ],
+  },
+  {
+    id: "demo-03",
+    plate: "DEMO-03",
+    model: "Toyota Hilux 2025",
+    route: [
+      { lat: 9.73, lng: -63.186 },
+      { lat: 9.738, lng: -63.194 },
+      { lat: 9.748, lng: -63.179 },
+      { lat: 9.755, lng: -63.17 },
+    ],
+  },
+] as const;
 
-  const drivingTips = [
-    "Mantén siempre la distancia de seguridad.",
-    "Realiza la inspección visual antes de iniciar el turno.",
-    "Evita uso de móvil y distracciones al conducir.",
-    "Respeta los límites de velocidad y señales.",
+const DEMO_MAP_CENTER = { lat: 9.745, lng: -63.187 };
+const DEMO_MAP_ZOOM = 12;
+
+function projectToDemoMap(
+  position: { lat: number; lng: number },
+  width: number,
+  height: number,
+) {
+  const worldSize = 256 * 2 ** DEMO_MAP_ZOOM;
+  const toWorldY = (latitude: number) => {
+    const sinLatitude = Math.sin((latitude * Math.PI) / 180);
+    return (0.5 - Math.log((1 + sinLatitude) / (1 - sinLatitude)) / (4 * Math.PI)) * worldSize;
+  };
+  const x = ((position.lng + 180) / 360) * worldSize;
+  const centerX = ((DEMO_MAP_CENTER.lng + 180) / 360) * worldSize;
+  const y = toWorldY(position.lat);
+  const centerY = toWorldY(DEMO_MAP_CENTER.lat);
+
+  return {
+    left: 50 + ((x - centerX) / width) * 100,
+    top: 50 + ((y - centerY) / height) * 100,
+  };
+}
+
+export function VehicleMonitorClient({
+  vehicles,
+  error,
+  driverError,
+  photoError,
+}: VehicleMonitorClientProps) {
+  const [simulationRunning, setSimulationRunning] = useState(false);
+  const [simulationStep, setSimulationStep] = useState(0);
+  const [selectedVehicleId, setSelectedVehicleId] = useState<string>(vehicles[0]?.id ?? DEMO_VEHICLES[0].id);
+  const [mapSize, setMapSize] = useState({ width: 800, height: 380 });
+  const mapContainerRef = useRef<HTMLDivElement>(null);
+  const activeCount = vehicles.filter((vehicle) =>
+    vehicle.status?.toLowerCase() === "activo"
+  ).length;
+  const mapVehicles: MapVehicle[] = vehicles.length > 0
+    ? vehicles.map((vehicle, index) => ({
+        id: vehicle.id,
+        plate: vehicle.license_plate,
+        model: vehicle.model,
+        status: vehicle.status,
+        km: vehicle.km_actual,
+        driver: vehicle.driver ?? null,
+        photoUrl: vehicle.photoUrl ?? (/hilux/i.test(vehicle.model) ? DEMO_HILUX_IMAGE : null),
+        photoIsReference: !vehicle.photoUrl && /hilux/i.test(vehicle.model),
+        route: DEMO_VEHICLES[index % DEMO_VEHICLES.length].route,
+        isDemo: false,
+      }))
+    : DEMO_VEHICLES.map((vehicle) => ({
+        id: vehicle.id,
+        plate: vehicle.plate,
+        model: vehicle.model,
+        status: "Simulación",
+        km: 0,
+        driver: { name: "Chofer de demostración" },
+        photoUrl: DEMO_HILUX_IMAGE,
+        photoIsReference: true,
+        route: vehicle.route,
+        isDemo: true,
+      }));
+  const selectedVehicle = mapVehicles.find((vehicle) => vehicle.id === selectedVehicleId) ?? mapVehicles[0];
+  const selectedVehicleIndex = mapVehicles.indexOf(selectedVehicle);
+  const currentPosition = selectedVehicle.route[
+    (simulationStep + selectedVehicleIndex) % selectedVehicle.route.length
   ];
+  const selectedRoutePoints = mapSize.width > 0
+    ? selectedVehicle.route.map((point) => projectToDemoMap(point, mapSize.width, mapSize.height))
+    : [];
+  const selectedRoutePath = selectedRoutePoints
+    .map((point) => `${(point.left / 100) * mapSize.width},${(point.top / 100) * mapSize.height}`)
+    .join(" ");
 
-  const router = useRouter();
+  useEffect(() => {
+    const mapContainer = mapContainerRef.current;
+    if (!mapContainer) return;
+
+    const observer = new ResizeObserver(([entry]) => {
+      setMapSize({
+        width: entry.contentRect.width,
+        height: entry.contentRect.height,
+      });
+    });
+
+    observer.observe(mapContainer);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (!simulationRunning) return;
+
+    const intervalId = window.setInterval(() => {
+      setSimulationStep((step) => step + 1);
+    }, 5000);
+
+    return () => window.clearInterval(intervalId);
+  }, [simulationRunning]);
 
   return (
-    <Box p={6} bg="var(--soland-surface-08080a)" minH="100vh" color="var(--soland-text-primary)">
-      <HStack justify="space-between" align="start" mb={6}>
-        <VStack align="start" gap={4}>
-          <Text fontSize="2xl" fontWeight="bold" color="var(--soland-accent-text)">
-            Monitor de Vehículo
-          </Text>
-          <Text color="gray.400">Indicadores y consejos para conductores</Text>
-        </VStack>
-        <Button onClick={() => router.push('/dashboard/vehiculos')} size="sm" variant="ghost" color="gray.300" _hover={{ color: "yellow.400" }}>
-          Ver Vehículos
+    <Box p={{ base: 4, md: 6 }} bg="var(--soland-surface-08080a)" minH="100vh" color="var(--soland-text-primary)">
+      <Flex justify="space-between" align={{ base: "start", md: "center" }} gap={4} mb={6} direction={{ base: "column", md: "row" }}>
+        <HStack align="start" gap={3}>
+          <MapPin color="var(--soland-accent-text)" size={28} />
+          <Box>
+            <Text fontSize="2xl" fontWeight="bold" color="var(--soland-accent-text)">
+              Supervisión geográfica de vehículos
+            </Text>
+            <Text color="gray.400">Flota de la empresa y mapa de Google Maps.</Text>
+          </Box>
+        </HStack>
+        <Button asChild size="sm" variant="outline">
+          <NextLink href="/dashboard/vehiculos">Ver gestión de flota</NextLink>
         </Button>
-      </HStack>
+      </Flex>
 
-      <Grid templateColumns={{ base: "1fr", md: "repeat(4, 1fr)" }} gap={4} mb={6}>
-        <Box bg="var(--soland-surface-18181b)" p={4} borderRadius="lg">
-          <HStack>
-            <Thermometer color="var(--soland-accent-text)" />
-            <VStack align="start" gap={0}>
-              <Text fontSize="xs" color="gray.400">KM hoy</Text>
-              <Text fontSize="2xl" fontWeight="bold">{kpi.totalKmToday}</Text>
-            </VStack>
+      {error && (
+        <Box role="alert" mb={5} p={4} borderRadius="lg" bg="red.950" border="1px solid" borderColor="red.800">
+          <HStack align="start">
+            <AlertTriangle size={18} />
+            <Text color="red.200">{error}</Text>
           </HStack>
         </Box>
+      )}
+      {(driverError || photoError) && (
+        <Box role="status" mb={5} p={4} borderRadius="lg" bg="yellow.950" border="1px solid" borderColor="yellow.800">
+          <Text color="yellow.200" fontSize="sm">
+            {driverError && `No se pudieron cargar los datos de los choferes: ${driverError}`}
+            {driverError && photoError && " "}
+            {photoError && `No se pudieron cargar las fotos de inspección: ${photoError}`}
+          </Text>
+        </Box>
+      )}
 
-        <Box bg="var(--soland-surface-18181b)" p={4} borderRadius="lg">
-          <HStack>
-            <Clock color="var(--soland-accent-text)" />
+      <Grid templateColumns={{ base: "1fr", md: "repeat(3, 1fr)" }} gap={4} mb={6}>
+        {[
+          { label: "Vehículos registrados", value: vehicles.length, icon: Truck },
+          { label: "Unidades operativas", value: activeCount, icon: Navigation },
+          { label: "Coordenadas GPS sincronizadas", value: 0, icon: Radio },
+        ].map(({ label, value, icon: Icon }) => (
+          <HStack key={label} bg="var(--soland-surface-18181b)" p={4} borderRadius="lg" gap={3}>
+            <Icon color="var(--soland-accent-text)" />
             <VStack align="start" gap={0}>
-              <Text fontSize="xs" color="gray.400">Viajes hoy</Text>
-              <Text fontSize="2xl" fontWeight="bold">{kpi.tripsToday}</Text>
+              <Text fontSize="xs" color="gray.400">{label}</Text>
+              <Text fontSize="2xl" fontWeight="bold">{value}</Text>
             </VStack>
           </HStack>
-        </Box>
-
-        <Box bg="var(--soland-surface-18181b)" p={4} borderRadius="lg">
-          <HStack>
-            <MapPin color="var(--soland-accent-text)" />
-            <VStack align="start" gap={0}>
-              <Text fontSize="xs" color="gray.400">Consumo promedio</Text>
-              <Text fontSize="2xl" fontWeight="bold">{kpi.fuelAvg} L/100km</Text>
-            </VStack>
-          </HStack>
-        </Box>
-
-        <Box bg="var(--soland-surface-18181b)" p={4} borderRadius="lg">
-          <HStack>
-            <Shield color="var(--soland-accent-text)" />
-            <VStack align="start" gap={0}>
-              <Text fontSize="xs" color="gray.400">Mantenimientos</Text>
-              <Text fontSize="2xl" fontWeight="bold">{kpi.pendingMaintenance}</Text>
-            </VStack>
-          </HStack>
-        </Box>
+        ))}
       </Grid>
 
-      <Grid templateColumns={{ base: "1fr", lg: "2fr 1fr" }} gap={6}>
-        <Box bg="var(--soland-surface-18181b)" p={4} borderRadius="xl">
-          <HStack justify="space-between" mb={3}>
-            <Text fontWeight="bold">Tendencia de kilómetros</Text>
+      <Grid templateColumns={{ base: "1fr", xl: "1.4fr 1fr" }} gap={6}>
+        <Box bg="var(--soland-surface-18181b)" borderRadius="xl" overflow="hidden">
+          <Flex justify="space-between" align="center" p={4} borderBottom="1px solid" borderColor="whiteAlpha.100">
+            <Box>
+              <Text fontWeight="bold">Google Maps · simulación</Text>
+              <Text fontSize="xs" color="gray.400">{selectedVehicle.plate} · {selectedVehicle.model}</Text>
+            </Box>
             <HStack>
-              <Button size="xs" variant={range === "7d" ? "solid" : "outline"} onClick={() => setRange("7d")}>7d</Button>
-              <Button size="xs" variant={range === "30d" ? "solid" : "outline"} onClick={() => setRange("30d")}>30d</Button>
+              <Badge colorPalette="purple" variant="subtle">DEMO</Badge>
+              <Button
+                size="sm"
+                colorPalette={simulationRunning ? "gray" : "yellow"}
+                variant={simulationRunning ? "outline" : "solid"}
+                onClick={() => setSimulationRunning((running) => !running)}
+              >
+                {simulationRunning ? <Pause size={15} /> : <Play size={15} />}
+                {simulationRunning ? "Pausar" : "Iniciar"}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                aria-label="Reiniciar simulación"
+                onClick={() => {
+                  setSimulationRunning(false);
+                  setSimulationStep(0);
+                }}
+              >
+                <RotateCcw size={15} />
+              </Button>
             </HStack>
-          </HStack>
-          <ResponsiveContainer width="100%" height={220}>
-            <LineChart data={trendData}>
-              <XAxis dataKey="day" stroke="var(--soland-chart-label)" />
-              <YAxis stroke="var(--soland-chart-label)" />
-              <Tooltip />
-              <Line type="monotone" dataKey="km" stroke="#f6ad55" strokeWidth={2} dot={false} />
-            </LineChart>
-          </ResponsiveContainer>
+          </Flex>
+          <Box ref={mapContainerRef} position="relative" h={{ base: "280px", md: "380px" }}>
+            <iframe
+              title="Mapa de simulación de vehículos en Google Maps"
+              src={`https://maps.google.com/maps?ll=${DEMO_MAP_CENTER.lat},${DEMO_MAP_CENTER.lng}&z=${DEMO_MAP_ZOOM}&output=embed`}
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+              style={{ position: "absolute", inset: 0, zIndex: 0, border: 0, width: "100%", height: "100%", pointerEvents: "none" }}
+            />
+            <svg
+              aria-hidden="true"
+              viewBox={`0 0 ${mapSize.width} ${mapSize.height}`}
+              preserveAspectRatio="none"
+              style={{ position: "absolute", inset: 0, zIndex: 1, width: "100%", height: "100%", pointerEvents: "none" }}
+            >
+              <polyline
+                points={selectedRoutePath}
+                fill="none"
+                stroke="#f6ad55"
+                strokeWidth="4"
+                strokeDasharray="9 7"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+              />
+            </svg>
+            {mapVehicles.map((mapVehicle, index) => {
+              const position = mapVehicle.route[
+                (simulationStep + index) % mapVehicle.route.length
+              ];
+              const markerPosition = projectToDemoMap(position, mapSize.width, mapSize.height);
+              const isSelected = selectedVehicleId === mapVehicle.id;
+              const markerImageUrl = mapVehicle.isDemo || /hilux/i.test(mapVehicle.model)
+                ? DEMO_HILUX_IMAGE
+                : null;
+
+              return (
+                <button
+                  key={mapVehicle.id}
+                  type="button"
+                  aria-label={`Seleccionar ${mapVehicle.plate} en el mapa`}
+                  title={`${mapVehicle.plate} · ${mapVehicle.model}`}
+                  onClick={() => setSelectedVehicleId(mapVehicle.id)}
+                  style={{
+                    position: "absolute",
+                    left: `${markerPosition.left}%`,
+                    top: `${markerPosition.top}%`,
+                    transform: "translate(-50%, -50%)",
+                    zIndex: 2,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    width: 58,
+                    height: 40,
+                    padding: 0,
+                    border: 0,
+                    background: "transparent",
+                    color: isSelected ? "#f6ad55" : "#a78bfa",
+                    filter: `drop-shadow(0 2px 4px rgba(0,0,0,0.85))${isSelected ? " drop-shadow(0 0 4px #f6ad55)" : ""}`,
+                    cursor: "pointer",
+                  }}
+                >
+                  {markerImageUrl ? (
+                    <ChakraImage
+                      src={markerImageUrl}
+                      alt="Figura recortada de Toyota Hilux 2025"
+                      width="58px"
+                      height="40px"
+                      objectFit="contain"
+                    />
+                  ) : <Truck size={30} color={isSelected ? "#f6ad55" : "#a78bfa"} />}
+                </button>
+              );
+            })}
+            <Box position="absolute" zIndex={3} bottom={3} left={3} right={3} px={3} py={2} borderRadius="md" bg="blackAlpha.800">
+              <Text color="white" fontSize="sm">
+                Los marcadores son simulados en Maturín, Venezuela; no representan vehículos reales ni datos de Mundo GPS.
+              </Text>
+            </Box>
+          </Box>
+          <Flex justify="space-between" align="center" gap={3} px={4} py={3} borderTop="1px solid" borderColor="whiteAlpha.100">
+            <Text color="gray.400" fontSize="xs">Lat: {currentPosition.lat.toFixed(4)} · Lng: {currentPosition.lng.toFixed(4)}</Text>
+            <Badge colorPalette={simulationRunning ? "green" : "gray"} variant="subtle">
+              {simulationRunning ? "En movimiento" : "En pausa"}
+            </Badge>
+          </Flex>
         </Box>
 
-        <Box bg="var(--soland-surface-18181b)" p={4} borderRadius="xl">
-          <Text fontWeight="bold" mb={3}>Estado de la flota</Text>
-          <ResponsiveContainer width="100%" height={180}>
-            <PieChart>
-              <Pie data={statusPie} dataKey="value" nameKey="name" innerRadius={40} outerRadius={60}>
-                {statusPie.map((_, i) => (
-                  <Cell key={i} fill={COLORS[i % COLORS.length]} />
-                ))}
-              </Pie>
-              <Legend />
-            </PieChart>
-          </ResponsiveContainer>
-        </Box>
-      </Grid>
-
-      <Grid templateColumns={{ base: "1fr", md: "2fr 1fr" }} gap={6} mt={6}>
-        <Box bg="var(--soland-surface-18181b)" p={4} borderRadius="xl">
-          <Text fontWeight="bold" mb={3}>Consejos de seguridad vial</Text>
-          <VStack align="start" gap={3}>
-            {drivingTips.map((t, i) => (
-              <Box key={i} bg="var(--soland-surface-0b0b0c)" p={3} borderRadius="md">
-                <Text color="gray.200">{t}</Text>
-              </Box>
+        <Box bg="var(--soland-surface-18181b)" borderRadius="xl" p={4}>
+          <Text fontWeight="bold" mb={3}>Vehículos simulados</Text>
+          <VStack align="stretch" gap={2} mb={5}>
+            {mapVehicles.map((mapVehicle) => (
+              <Button
+                key={mapVehicle.id}
+                variant={selectedVehicleId === mapVehicle.id ? "solid" : "outline"}
+                colorPalette={selectedVehicleId === mapVehicle.id ? "yellow" : "gray"}
+                justifyContent="space-between"
+                onClick={() => setSelectedVehicleId(mapVehicle.id)}
+              >
+                <HStack>
+                  {mapVehicle.photoUrl ? (
+                    <ChakraImage
+                      src={mapVehicle.photoUrl}
+                      alt={mapVehicle.photoIsReference ? "Foto de referencia Toyota Hilux 2025" : `Foto real de ${mapVehicle.plate}`}
+                      width="36px"
+                      height="28px"
+                      objectFit="cover"
+                      borderRadius="sm"
+                    />
+                  ) : <Truck size={16} />}
+                  <Text>{mapVehicle.plate} · {mapVehicle.model}</Text>
+                </HStack>
+                <Badge colorPalette={mapVehicle.isDemo ? "purple" : "yellow"} variant="subtle">
+                  {mapVehicle.isDemo ? "Demo" : "Simulado"}
+                </Badge>
+              </Button>
             ))}
           </VStack>
-        </Box>
-
-        <Box bg="var(--soland-surface-18181b)" p={4} borderRadius="xl">
-          <Text fontWeight="bold" mb={3}>Alertas rápidas</Text>
-          <VStack align="start" gap={2}>
-            <Box bg="var(--soland-surface-2a0b0b)" p={3} borderRadius="md">
-              <Text color="red.200" fontWeight="bold">Revisión pendiente</Text>
-              <Text color="gray.300" fontSize="sm">Aceite y frenos - 1200 km restantes</Text>
+          <Box mb={5} p={3} borderRadius="lg" bg="var(--soland-surface-0b0b0c)">
+            <Text fontWeight="bold" mb={3}>Detalle del vehículo seleccionado</Text>
+            <HStack align="start" gap={3}>
+              {selectedVehicle.photoUrl ? (
+                <ChakraImage
+                  src={selectedVehicle.photoUrl}
+                  alt={selectedVehicle.photoIsReference ? "Foto de referencia Toyota Hilux 2025" : `Foto real de ${selectedVehicle.plate}`}
+                  width="104px"
+                  height="76px"
+                  objectFit="cover"
+                  borderRadius="md"
+                />
+              ) : (
+                <Flex width="104px" height="76px" align="center" justify="center" borderRadius="md" bg="whiteAlpha.100">
+                  <VStack gap={1}>
+                    <Truck size={22} />
+                    <Text fontSize="2xs" color="gray.400">Sin foto real</Text>
+                  </VStack>
+                </Flex>
+              )}
+              <Box>
+                <Text fontWeight="semibold">{selectedVehicle.plate}</Text>
+                <Text fontSize="sm" color="gray.400">{selectedVehicle.model}</Text>
+                <Text fontSize="xs" color="gray.500">{selectedVehicle.km.toLocaleString("es-ES")} km · {selectedVehicle.status}</Text>
+              </Box>
+            </HStack>
+            {selectedVehicle.photoIsReference && (
+              <Text mt={2} fontSize="xs" color="gray.500">
+                Foto de referencia Toyota Hilux 2025, no una foto de la unidad asignada.
+              </Text>
+            )}
+            <Box mt={3}>
+              <Text fontSize="xs" color="gray.400">Chofer asignado</Text>
+              <Text fontWeight="medium">{selectedVehicle.driver?.name ?? "Sin chofer asignado"}</Text>
+              {selectedVehicle.driver?.role && <Text fontSize="sm" color="gray.400">{selectedVehicle.driver.role}</Text>}
+              {selectedVehicle.driver?.email && <Text fontSize="sm" color="gray.400">{selectedVehicle.driver.email}</Text>}
             </Box>
-            <Box bg="var(--soland-surface-111)" p={3} borderRadius="md">
-              <Text color="yellow.300" fontWeight="bold">Recordatorio</Text>
-              <Text color="gray.300" fontSize="sm">Completa la inspección pre‑turno antes de salir.</Text>
+            <Box mt={3}>
+              <Text fontSize="xs" color="gray.400" mb={2}>Ruta simulada · puntos del recorrido</Text>
+              <VStack align="stretch" gap={1}>
+                {selectedVehicle.route.map((point, index) => (
+                  <HStack key={`${point.lat}-${point.lng}`} gap={2}>
+                    <Badge colorPalette={index === 0 ? "green" : index === selectedVehicle.route.length - 1 ? "red" : "gray"} variant="subtle">
+                      {index + 1}
+                    </Badge>
+                    <Text fontSize="xs" color="gray.300">
+                      {point.lat.toFixed(4)}, {point.lng.toFixed(4)}
+                    </Text>
+                  </HStack>
+                ))}
+              </VStack>
             </Box>
-          </VStack>
+          </Box>
+          <Text fontWeight="bold" mb={4}>Unidades de la flota</Text>
+          {vehicles.length === 0 && !error ? (
+            <Text color="gray.400" py={6} textAlign="center">No hay vehículos registrados.</Text>
+          ) : (
+            <VStack align="stretch" gap={3}>
+              {vehicles.map((vehicle) => (
+                <Flex key={vehicle.id} justify="space-between" align="center" gap={3} p={3} borderRadius="lg" bg="var(--soland-surface-0b0b0c)">
+                  <HStack minW={0} gap={3}>
+                    <Truck size={18} color="var(--soland-accent-text)" />
+                    <Box minW={0}>
+                      <Text fontWeight="semibold" truncate>{vehicle.license_plate}</Text>
+                      <Text fontSize="xs" color="gray.400" truncate>{vehicle.model} · {vehicle.km_actual.toLocaleString("es-ES")} km</Text>
+                    </Box>
+                  </HStack>
+                  <VStack align="end" gap={1} flexShrink={0}>
+                    <Badge colorPalette={vehicle.status?.toLowerCase() === "activo" ? "green" : "gray"} variant="subtle">
+                      {vehicle.status || "Sin estado"}
+                    </Badge>
+                    <Text fontSize="xs" color="gray.500">Sin coordenadas en plataforma</Text>
+                  </VStack>
+                </Flex>
+              ))}
+            </VStack>
+          )}
         </Box>
       </Grid>
     </Box>

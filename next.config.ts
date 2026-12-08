@@ -1,4 +1,4 @@
-import type { NextConfig } from "next";                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            ......................000000000
+import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   allowedDevOrigins: ["192.168.1.108"],

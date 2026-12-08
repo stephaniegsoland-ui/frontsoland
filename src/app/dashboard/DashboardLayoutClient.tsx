@@ -25,6 +25,7 @@ import {
   ShieldCheck,
   ShieldAlert,
   Car,
+  MapPin,
   ClipboardCheck,
   Scan,
   Clock,
@@ -214,6 +215,7 @@ const menuSections: MenuSection[] = [
     title: "Flota",
     items: [
       { name: "Vehículos", path: "/dashboard/vehiculos", icon: Car },
+      { name: "Supervisión geográfica", path: "/dashboard/vehiculos/monitor", icon: MapPin },
       { name: "Peajes del vehículo", path: "/dashboard/vehiculos/peaje", icon: FileText },
       { name: "Inspección vehicular", path: "/dashboard/inspeccion", icon: ClipboardCheck },
     ],

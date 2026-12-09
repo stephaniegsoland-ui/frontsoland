@@ -13,7 +13,7 @@ import {
   Badge,
   Image as ChakraImage,
 } from "@chakra-ui/react";
-import { AlertTriangle, MapPin, Navigation, Pause, Play, Radio, RotateCcw, Truck } from "lucide-react";
+import { AlertTriangle, Fuel, Gauge, MapPin, Navigation, Pause, Play, Radio, RotateCcw, Thermometer, Truck } from "lucide-react";
 
 interface Vehicle {
   id: string;
@@ -42,6 +42,20 @@ interface MapVehicle {
   photoIsReference: boolean;
   route: readonly { lat: number; lng: number }[];
   isDemo: boolean;
+  telemetry: VehicleTelemetry | null;
+}
+
+interface VehicleTelemetry {
+  id: string;
+  vehicle_id: string;
+  recorded_at: string;
+  latitude: number | null;
+  longitude: number | null;
+  fuel_percent: number | null;
+  engine_temperature_c: number | null;
+  speed_kmh: number | null;
+  odometer_km: number | null;
+  ignition_on: boolean;
 }
 
 interface VehicleMonitorClientProps {
@@ -49,6 +63,8 @@ interface VehicleMonitorClientProps {
   error?: string;
   driverError?: string;
   photoError?: string;
+  telemetry: VehicleTelemetry[];
+  telemetryError?: string;
 }
 
 const DEMO_HILUX_IMAGE = "/toyota-hilux-2025-australia.png";
@@ -96,6 +112,7 @@ function projectToDemoMap(
   position: { lat: number; lng: number },
   width: number,
   height: number,
+  center: { lat: number; lng: number } = DEMO_MAP_CENTER,
 ) {
   const worldSize = 256 * 2 ** DEMO_MAP_ZOOM;
   const toWorldY = (latitude: number) => {
@@ -103,9 +120,9 @@ function projectToDemoMap(
     return (0.5 - Math.log((1 + sinLatitude) / (1 - sinLatitude)) / (4 * Math.PI)) * worldSize;
   };
   const x = ((position.lng + 180) / 360) * worldSize;
-  const centerX = ((DEMO_MAP_CENTER.lng + 180) / 360) * worldSize;
+  const centerX = ((center.lng + 180) / 360) * worldSize;
   const y = toWorldY(position.lat);
-  const centerY = toWorldY(DEMO_MAP_CENTER.lat);
+  const centerY = toWorldY(center.lat);
 
   return {
     left: 50 + ((x - centerX) / width) * 100,
@@ -118,6 +135,8 @@ export function VehicleMonitorClient({
   error,
   driverError,
   photoError,
+  telemetry,
+  telemetryError,
 }: VehicleMonitorClientProps) {
   const [simulationRunning, setSimulationRunning] = useState(false);
   const [simulationStep, setSimulationStep] = useState(0);
@@ -127,19 +146,32 @@ export function VehicleMonitorClient({
   const activeCount = vehicles.filter((vehicle) =>
     vehicle.status?.toLowerCase() === "activo"
   ).length;
+  const telemetryByVehicle = new Map(
+    telemetry.map((item) => [String(item.vehicle_id), item]),
+  );
+  const synchronizedCount = telemetry.filter((item) =>
+    item.latitude !== null && item.longitude !== null
+  ).length;
   const mapVehicles: MapVehicle[] = vehicles.length > 0
-    ? vehicles.map((vehicle, index) => ({
-        id: vehicle.id,
-        plate: vehicle.license_plate,
-        model: vehicle.model,
-        status: vehicle.status,
-        km: vehicle.km_actual,
-        driver: vehicle.driver ?? null,
-        photoUrl: vehicle.photoUrl ?? (/hilux/i.test(vehicle.model) ? DEMO_HILUX_IMAGE : null),
-        photoIsReference: !vehicle.photoUrl && /hilux/i.test(vehicle.model),
-        route: DEMO_VEHICLES[index % DEMO_VEHICLES.length].route,
-        isDemo: false,
-      }))
+    ? vehicles.map((vehicle, index) => {
+        const vehicleTelemetry = telemetryByVehicle.get(String(vehicle.id)) ?? null;
+        const liveRoute = vehicleTelemetry?.latitude != null && vehicleTelemetry.longitude != null
+          ? [{ lat: vehicleTelemetry.latitude, lng: vehicleTelemetry.longitude }]
+          : DEMO_VEHICLES[index % DEMO_VEHICLES.length].route;
+        return {
+          id: vehicle.id,
+          plate: vehicle.license_plate,
+          model: vehicle.model,
+          status: vehicle.status,
+          km: vehicleTelemetry?.odometer_km ?? vehicle.km_actual,
+          driver: vehicle.driver ?? null,
+          photoUrl: vehicle.photoUrl ?? (/hilux/i.test(vehicle.model) ? DEMO_HILUX_IMAGE : null),
+          photoIsReference: !vehicle.photoUrl && /hilux/i.test(vehicle.model),
+          route: liveRoute,
+          isDemo: vehicleTelemetry?.latitude == null || vehicleTelemetry.longitude == null,
+          telemetry: vehicleTelemetry,
+        };
+      })
     : DEMO_VEHICLES.map((vehicle) => ({
         id: vehicle.id,
         plate: vehicle.plate,
@@ -151,14 +183,19 @@ export function VehicleMonitorClient({
         photoIsReference: true,
         route: vehicle.route,
         isDemo: true,
+        telemetry: null,
       }));
   const selectedVehicle = mapVehicles.find((vehicle) => vehicle.id === selectedVehicleId) ?? mapVehicles[0];
   const selectedVehicleIndex = mapVehicles.indexOf(selectedVehicle);
   const currentPosition = selectedVehicle.route[
     (simulationStep + selectedVehicleIndex) % selectedVehicle.route.length
   ];
+  const livePosition = selectedVehicle.telemetry?.latitude != null && selectedVehicle.telemetry.longitude != null
+    ? { lat: selectedVehicle.telemetry.latitude, lng: selectedVehicle.telemetry.longitude }
+    : null;
+  const mapCenter = livePosition ?? DEMO_MAP_CENTER;
   const selectedRoutePoints = mapSize.width > 0
-    ? selectedVehicle.route.map((point) => projectToDemoMap(point, mapSize.width, mapSize.height))
+    ? selectedVehicle.route.map((point) => projectToDemoMap(point, mapSize.width, mapSize.height, mapCenter))
     : [];
   const selectedRoutePath = selectedRoutePoints
     .map((point) => `${(point.left / 100) * mapSize.width},${(point.top / 100) * mapSize.height}`)
@@ -224,11 +261,17 @@ export function VehicleMonitorClient({
         </Box>
       )}
 
+      {telemetryError && (
+        <Box role="alert" mb={5} p={4} borderRadius="lg" bg="red.950" border="1px solid" borderColor="red.800">
+          <Text color="red.200">{telemetryError}</Text>
+        </Box>
+      )}
+
       <Grid templateColumns={{ base: "1fr", md: "repeat(3, 1fr)" }} gap={4} mb={6}>
         {[
           { label: "Vehículos registrados", value: vehicles.length, icon: Truck },
           { label: "Unidades operativas", value: activeCount, icon: Navigation },
-          { label: "Coordenadas GPS sincronizadas", value: 0, icon: Radio },
+          { label: "Coordenadas GPS sincronizadas", value: synchronizedCount, icon: Radio },
         ].map(({ label, value, icon: Icon }) => (
           <HStack key={label} bg="var(--soland-surface-18181b)" p={4} borderRadius="lg" gap={3}>
             <Icon color="var(--soland-accent-text)" />
@@ -248,7 +291,9 @@ export function VehicleMonitorClient({
               <Text fontSize="xs" color="gray.400">{selectedVehicle.plate} · {selectedVehicle.model}</Text>
             </Box>
             <HStack>
-              <Badge colorPalette="purple" variant="subtle">DEMO</Badge>
+              <Badge colorPalette={selectedVehicle.telemetry ? "green" : "purple"} variant="subtle">
+                {selectedVehicle.telemetry ? "EN TIEMPO REAL" : "DEMO"}
+              </Badge>
               <Button
                 size="sm"
                 colorPalette={simulationRunning ? "gray" : "yellow"}
@@ -274,7 +319,7 @@ export function VehicleMonitorClient({
           <Box ref={mapContainerRef} position="relative" h={{ base: "280px", md: "380px" }}>
             <iframe
               title="Mapa de simulación de vehículos en Google Maps"
-              src={`https://maps.google.com/maps?ll=${DEMO_MAP_CENTER.lat},${DEMO_MAP_CENTER.lng}&z=${DEMO_MAP_ZOOM}&output=embed`}
+              src={`https://maps.google.com/maps?ll=${mapCenter.lat},${mapCenter.lng}&z=${DEMO_MAP_ZOOM}&output=embed`}
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
               style={{ position: "absolute", inset: 0, zIndex: 0, border: 0, width: "100%", height: "100%", pointerEvents: "none" }}
@@ -299,7 +344,7 @@ export function VehicleMonitorClient({
               const position = mapVehicle.route[
                 (simulationStep + index) % mapVehicle.route.length
               ];
-              const markerPosition = projectToDemoMap(position, mapSize.width, mapSize.height);
+              const markerPosition = projectToDemoMap(position, mapSize.width, mapSize.height, mapCenter);
               const isSelected = selectedVehicleId === mapVehicle.id;
               const markerImageUrl = mapVehicle.isDemo || /hilux/i.test(mapVehicle.model)
                 ? DEMO_HILUX_IMAGE
@@ -418,6 +463,37 @@ export function VehicleMonitorClient({
                 Foto de referencia Toyota Hilux 2025, no una foto de la unidad asignada.
               </Text>
             )}
+            {selectedVehicle.telemetry && (
+              <Grid templateColumns="repeat(3, 1fr)" gap={2} mt={3}>
+                <Box p={2} borderRadius="md" bg="var(--soland-surface-18181b)">
+                  <HStack gap={1}>
+                    <Fuel size={14} color={selectedVehicle.telemetry.fuel_percent != null && selectedVehicle.telemetry.fuel_percent <= 15 ? "#f87171" : "#a3e635"} />
+                    <Text fontSize="2xs" color="gray.400">Combustible</Text>
+                  </HStack>
+                  <Text fontWeight="bold">
+                    {selectedVehicle.telemetry.fuel_percent != null ? `${selectedVehicle.telemetry.fuel_percent.toFixed(1)}%` : "N/D"}
+                  </Text>
+                </Box>
+                <Box p={2} borderRadius="md" bg="var(--soland-surface-18181b)">
+                  <HStack gap={1}>
+                    <Thermometer size={14} color={selectedVehicle.telemetry.engine_temperature_c != null && selectedVehicle.telemetry.engine_temperature_c >= 105 ? "#f87171" : "#facc15"} />
+                    <Text fontSize="2xs" color="gray.400">Temperatura</Text>
+                  </HStack>
+                  <Text fontWeight="bold">
+                    {selectedVehicle.telemetry.engine_temperature_c != null ? `${selectedVehicle.telemetry.engine_temperature_c.toFixed(1)} °C` : "N/D"}
+                  </Text>
+                </Box>
+                <Box p={2} borderRadius="md" bg="var(--soland-surface-18181b)">
+                  <HStack gap={1}>
+                    <Gauge size={14} color="#60a5fa" />
+                    <Text fontSize="2xs" color="gray.400">Velocidad</Text>
+                  </HStack>
+                  <Text fontWeight="bold">
+                    {selectedVehicle.telemetry.speed_kmh != null ? `${selectedVehicle.telemetry.speed_kmh.toFixed(1)} km/h` : "N/D"}
+                  </Text>
+                </Box>
+              </Grid>
+            )}
             <Box mt={3}>
               <Text fontSize="xs" color="gray.400">Chofer asignado</Text>
               <Text fontWeight="medium">{selectedVehicle.driver?.name ?? "Sin chofer asignado"}</Text>
@@ -458,7 +534,9 @@ export function VehicleMonitorClient({
                     <Badge colorPalette={vehicle.status?.toLowerCase() === "activo" ? "green" : "gray"} variant="subtle">
                       {vehicle.status || "Sin estado"}
                     </Badge>
-                    <Text fontSize="xs" color="gray.500">Sin coordenadas en plataforma</Text>
+                    <Text fontSize="xs" color="gray.500">
+                      {telemetryByVehicle.has(String(vehicle.id)) ? "Telemetría sincronizada" : "Sin telemetría"}
+                    </Text>
                   </VStack>
                 </Flex>
               ))}

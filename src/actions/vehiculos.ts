@@ -311,7 +311,7 @@ export async function compareVehicleInspectionAction(formData: FormData) {
     let body: unknown = {};
     try {
       body = await res.json();
-    } catch (err) {
+    } catch {
       const txt = await res.text().catch(() => "");
       body = { detail: txt || res.statusText };
     }
@@ -367,5 +367,37 @@ export async function fetchVehicleInspectionHistory() {
   } catch (error) {
     console.error("Error en fetchVehicleInspectionHistory:", error);
     return { error: "Error de conexión con el servidor FastAPI." };
+  }
+}
+
+export async function fetchLatestVehicleTelemetry() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get("access_token")?.value;
+
+  if (!token) {
+    return { error: "No autorizado. Inicia sesión nuevamente.", telemetry: [] };
+  }
+
+  try {
+    const res = await fetch(getApiUrl("/api/vehicle/telemetry/latest"), {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      if (res.status === 404 || res.status === 405) {
+        return {
+          error: "La API activa aún no tiene telemetría. Reinicia o despliega el backend actualizado y vuelve a cargar esta página.",
+          telemetry: [],
+        };
+      }
+      return {
+        error: `No se pudo cargar la telemetría (HTTP ${res.status}).`,
+        telemetry: [],
+      };
+    }
+    return { telemetry: await res.json() };
+  } catch (error) {
+    console.error("Error cargando telemetría:", error);
+    return { error: "Error de conexión con el servidor.", telemetry: [] };
   }
 }

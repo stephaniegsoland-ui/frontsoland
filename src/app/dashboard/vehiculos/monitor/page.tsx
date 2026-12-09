@@ -1,17 +1,19 @@
-import { fetchFleetData, fetchVehicleInspectionHistory } from "@/actions/vehiculos";
+import { fetchFleetData, fetchLatestVehicleTelemetry, fetchVehicleInspectionHistory } from "@/actions/vehiculos";
 import { fetchPersonalData } from "@/actions/personal";
 import { getApiUrl } from "@/lib/backend-url";
 import { VehicleMonitorClient } from './VehicleMonitorClient';
 
 export default async function VehicleMonitorPage() {
-  const [data, personalData, inspectionData] = await Promise.all([
+  const [data, personalData, inspectionData, telemetryData] = await Promise.all([
     fetchFleetData(),
     fetchPersonalData(),
     fetchVehicleInspectionHistory(),
+    fetchLatestVehicleTelemetry(),
   ]);
   const vehicles = Array.isArray(data.vehicles) ? data.vehicles : [];
   const users = Array.isArray(personalData) ? personalData : [];
   const inspections = Array.isArray(inspectionData.history) ? inspectionData.history : [];
+  const telemetry = Array.isArray(telemetryData.telemetry) ? telemetryData.telemetry : [];
   const userById = new Map(users.map((user) => [String(user.id), user]));
   const photoByVehicleId = new Map<string, string>();
 
@@ -48,6 +50,8 @@ export default async function VehicleMonitorPage() {
       error={"error" in data ? data.error : undefined}
       driverError={"error" in personalData ? personalData.error : undefined}
       photoError={"error" in inspectionData ? inspectionData.error : undefined}
+      telemetry={telemetry}
+      telemetryError={"error" in telemetryData ? telemetryData.error : undefined}
     />
   );
 }

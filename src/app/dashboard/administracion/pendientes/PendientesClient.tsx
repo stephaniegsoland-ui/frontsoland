@@ -1,18 +1,13 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
 import { Box, VStack, Text, Badge, Button } from "@chakra-ui/react";
 
+const items = [
+  { id: "1", title: "Aprobar peaje #123", type: "peaje", created_at: "2026-07-08T00:00:00.000Z" },
+  { id: "2", title: "Revisar inspección vehículo 45", type: "inspeccion", created_at: "2026-07-08T00:00:00.000Z" },
+];
+
 export default function PendientesClient() {
-  const [items, setItems] = useState<any[]>([]);
-
-  useEffect(() => {
-    setItems([
-      { id: "1", title: "Aprobar peaje #123", type: "peaje", created_at: new Date().toISOString() },
-      { id: "2", title: "Revisar inspección vehículo 45", type: "inspeccion", created_at: new Date().toISOString() },
-    ]);
-  }, []);
-
   return (
     <Box>
       <Button colorScheme="yellow" mb={4}>Procesar todos</Button>

@@ -66,7 +66,7 @@ export async function createVehicleAction(
     return { error: "La placa y el modelo son campos obligatorios." };
   }
 
-  const payload: Record<string, any> = {
+  const payload: Record<string, string | number> = {
     license_plate: license_plate.trim().toUpperCase(),
     model: model.trim(),
     km_actual: parseInt(km_actual_str) || 0,
@@ -119,7 +119,7 @@ export async function updateVehicleAction(
 
   if (!token) return { error: "No autorizado." };
 
-  const updateData: any = {};
+  const updateData: Record<string, string | number | null> = {};
 
   const status = formData.get("status");
   const km = formData.get("km_actual");
@@ -127,12 +127,12 @@ export async function updateVehicleAction(
   const license_plate = formData.get("lincense_plate");
   const user_id = formData.get("user_id");
 
-  if (status) updateData.status = status;
-  if (km) updateData.km_actual = Number(km);
-  if (model) updateData.model = model;
-  if (license_plate) updateData.license_plate = license_plate;
+  if (typeof status === "string" && status) updateData.status = status;
+  if (typeof km === "string" && km) updateData.km_actual = Number(km);
+  if (typeof model === "string" && model) updateData.model = model;
+  if (typeof license_plate === "string" && license_plate) updateData.license_plate = license_plate;
 
-  if (user_id != null) {
+  if (typeof user_id === "string") {
     updateData.user_id = user_id === "" ? null : user_id;
   }
 
@@ -159,7 +159,7 @@ export async function updateVehicleAction(
 }
 
 export async function createTypeRecordAction(
-  prevState: any,
+  prevState: ActionState | null,
   formData: FormData,
 ) {
   const cookieStore = await cookies();
@@ -201,7 +201,7 @@ export async function createTypeRecordAction(
 
 export async function createFleetRecordAction(
   vehicleId: string,
-  prevState: any,
+  prevState: ActionState | null,
   formData: FormData,
 ) {
   const cookieStore = await cookies();
@@ -304,11 +304,11 @@ export async function compareVehicleInspectionAction(formData: FormData) {
     if (res.status === 401) {
       try {
         cookieStore.delete("access_token");
-      } catch (err) {}
+      } catch {}
       return { error: "No autorizado. Por favor, inicia sesión nuevamente.", needsLogin: true };
     }
 
-    let body: any = {};
+    let body: unknown = {};
     try {
       body = await res.json();
     } catch (err) {
@@ -317,7 +317,15 @@ export async function compareVehicleInspectionAction(formData: FormData) {
     }
 
     if (!res.ok) {
-      return { error: body.detail || `Error ${res.status}: ${res.statusText}` };
+      const detail =
+        typeof body === "object" && body !== null && "detail" in body
+          ? body.detail
+          : undefined;
+      return {
+        error:
+          (typeof detail === "string" && detail) ||
+          `Error ${res.status}: ${res.statusText}`,
+      };
     }
 
     return { inspection: body };
@@ -346,7 +354,7 @@ export async function fetchVehicleInspectionHistory() {
     if (res.status === 401) {
       try {
         cookieStore.delete("access_token");
-      } catch (err) {}
+      } catch {}
       return { error: "No autorizado. Inicia sesión nuevamente.", needsLogin: true };
     }
 

@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
         status: response.status,
         headers: responseHeaders,
       })
-    } catch (e) {
+    } catch {
       return new Response(responseBody, {
         status: response.status,
         headers: responseHeaders,

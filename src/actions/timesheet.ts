@@ -20,7 +20,7 @@ export async function fetchTimesheetData() {
       let body = "";
       try {
         body = await res.text();
-      } catch (e) {}
+      } catch {}
       return { error: `Error al traer las hojas de tiempo. (${res.status} ${res.statusText}) ${body}` };
     }
     const timesheets = await res.json();
@@ -31,7 +31,10 @@ export async function fetchTimesheetData() {
   }
 }
 
-export async function createTimesheetAction(prevState: any | null, formData: FormData) {
+export async function createTimesheetAction(
+  prevState: { error?: string; success?: boolean } | null,
+  formData: FormData,
+) {
   const cookieStore = await cookies();
   const token = cookieStore.get("access_token")?.value;
   if (!token) return { error: "No autorizado." };
@@ -44,7 +47,7 @@ export async function createTimesheetAction(prevState: any | null, formData: For
     return { error: "No se encontraron las entradas de la hoja de tiempo." };
   }
 
-  let entries: any[];
+  let entries: unknown;
   try {
     entries = JSON.parse(entriesJson);
   } catch (parseError) {
@@ -70,7 +73,7 @@ export async function createTimesheetAction(prevState: any | null, formData: For
       let body = "";
       try {
         body = await res.text();
-      } catch (e) {}
+      } catch {}
       return { error: `Error al crear la hoja. ${res.status} ${res.statusText}${body ? `: ${body}` : ""}` };
     }
 
@@ -96,7 +99,7 @@ export async function fetchSummary(year: number, month?: number) {
       let body = "";
       try {
         body = await res.text();
-      } catch (e) {}
+      } catch {}
       return { error: `Error al traer el resumen. ${res.status} ${res.statusText}: ${body}` };
     }
     const data = await res.json();

@@ -1,19 +1,13 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
 import { Box, Button, SimpleGrid, Text, Heading } from "@chakra-ui/react";
 
+const items = [
+  { id: "1", name: "Empresa A", ruc: "J-12345678-9" },
+  { id: "2", name: "Empresa B", ruc: "J-98765432-1" },
+];
+
 export default function CompaniesClient() {
-  const [items, setItems] = useState<any[]>([]);
-
-  useEffect(() => {
-    // placeholder: in future, fetch from action or API
-    setItems([
-      { id: "1", name: "Empresa A", ruc: "J-12345678-9" },
-      { id: "2", name: "Empresa B", ruc: "J-98765432-1" },
-    ]);
-  }, []);
-
   return (
     <Box>
       <Button colorScheme="yellow" mb={4}>Agregar empresa</Button>

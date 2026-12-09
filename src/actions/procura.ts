@@ -21,7 +21,7 @@ export async function fetchProcuraData() {
       let body = "";
       try {
         body = await res.text();
-      } catch (e) {}
+      } catch {}
       return { error: `Error al traer las procuras. (${res.status} ${res.statusText}) ${body}` };
     }
 
@@ -48,7 +48,7 @@ export async function fetchStockItems() {
       let body = "";
       try {
         body = await res.text();
-      } catch (e) {}
+      } catch {}
       return { error: `Error al traer los items del stock. (${res.status} ${res.statusText}) ${body}` };
     }
 
@@ -74,10 +74,6 @@ export async function createProcuraAction(
 
   if (!token) return { error: "No autorizado." };
 
-  if (!formData || typeof (formData as any).get !== "function") {
-    return { error: "No se recibieron datos del formulario. Asegúrate de que el formulario envíe datos correctamente." };
-  }
-
   const usage = (formData.get("usage") as string) || undefined;
   const notes = (formData.get("notes") as string) || undefined;
 
@@ -85,7 +81,7 @@ export async function createProcuraAction(
   const itemNames = formData.getAll("item_name") as string[];
   const itemQtys = formData.getAll("item_qty") as string[];
 
-  const items: any[] = [];
+  const items: { name: string; quantity: number }[] = [];
   for (let i = 0; i < itemNames.length; i++) {
     const name = (itemNames[i] || "").trim();
     const qty = parseInt((itemQtys[i] || "1").toString()) || 1;
@@ -149,7 +145,7 @@ export async function updateProcuraStatusAction(
 
     if (!res.ok) {
       let body = "";
-      try { body = await res.text(); } catch (e) {}
+      try { body = await res.text(); } catch {}
       return { error: `Error al actualizar estado. ${res.status} ${res.statusText}${body ? `: ${body}` : ""}` };
     }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Box,
   Button,
@@ -63,12 +63,11 @@ export default function CompaniesPage() {
     status: "pendiente",
     due_date: "",
   });
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const loadCompanies = async () => {
+  const loadCompanies = useCallback(async () => {
     try {
-      setLoading(true);
       const response = await fetch(toApiUrl("/api/admin/companies/"), {
         credentials: "include",
         cache: "no-store",
@@ -87,8 +86,8 @@ export default function CompaniesPage() {
       }
       const data = await response.json();
       setCompanies(Array.isArray(data) ? data : []);
-      if (Array.isArray(data) && data.length > 0 && !selectedCompanyId) {
-        setSelectedCompanyId(data[0].id);
+      if (Array.isArray(data) && data.length > 0) {
+        setSelectedCompanyId((currentId) => currentId ?? data[0].id);
       }
     } catch (err) {
       console.error(err);
@@ -96,9 +95,9 @@ export default function CompaniesPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const loadCompanyDetails = async (companyId: string) => {
+  const loadCompanyDetails = useCallback(async (companyId: string) => {
     try {
       const response = await fetch(toApiUrl(`/api/admin/companies/${companyId}`), {
         credentials: "include",
@@ -113,17 +112,17 @@ export default function CompaniesPage() {
       console.error(err);
       setError("No se pudo cargar la información detallada de la empresa.");
     }
-  };
+  }, []);
 
   useEffect(() => {
     void loadCompanies();
-  }, []);
+  }, [loadCompanies]);
 
   useEffect(() => {
     if (selectedCompanyId) {
       void loadCompanyDetails(selectedCompanyId);
     }
-  }, [selectedCompanyId]);
+  }, [selectedCompanyId, loadCompanyDetails]);
 
   const filteredCompanies = useMemo(() => {
     const term = query.trim().toLowerCase();

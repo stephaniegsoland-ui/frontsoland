@@ -25,6 +25,16 @@ type OverviewData = {
   retentions_trend?: Array<{ date: string; value: number }>;
 };
 
+type ActivityRecord = {
+  date: string;
+  action: string;
+  actor?: string | null;
+  detail?: string | null;
+  status?: string;
+};
+
+type ActivityFilter = "all" | "retention" | "company" | "peaje";
+
 const fallbackOverview: OverviewData = {
   total_retentions_month: 1865000,
   pending_amount: 482300,
@@ -41,9 +51,57 @@ const fallbackActivities = [
   { date: "2026-09-11T10:15:00.000Z", action: "Documento cargado", actor: "Contabilidad", detail: "Planilla de retenciones" },
 ];
 
+function MetricCard({
+  label,
+  value,
+  prefix,
+  badge = "Hoy",
+}: {
+  label: string;
+  value: string | number;
+  prefix?: string;
+  badge?: string;
+}) {
+  return (
+    <Box bg="var(--soland-surface-0d0d0d)" p={4} borderRadius="xl" borderWidth={1} borderColor="whiteAlpha.100" boxShadow="sm">
+      <HStack justify="space-between" align="start">
+        <Box>
+          <Text fontSize="sm" color="gray.400">{label}</Text>
+          <Text fontSize="xl" fontWeight="bold" color="yellow.300" mt={2}>{prefix ?? ""}{value}</Text>
+        </Box>
+        <Badge colorScheme="yellow" variant="subtle">{badge}</Badge>
+      </HStack>
+    </Box>
+  );
+}
+
+function Sparkline({ data }: { data?: number[] }) {
+  if (!data || data.length === 0) {
+    return <Box height="60px" display="flex" alignItems="center" justifyContent="center" color="gray.500">sin datos</Box>;
+  }
+
+  const width = 620;
+  const height = 120;
+  const max = Math.max(...data);
+  const min = Math.min(...data);
+  const points = data
+    .map((value, index) => {
+      const x = (index / (data.length - 1)) * width;
+      const y = height - ((value - min) / (max - min || 1)) * height;
+      return `${x},${y}`;
+    })
+    .join(" ");
+
+  return (
+    <svg width="100%" height={height} viewBox={`0 0 ${width} ${height}`} preserveAspectRatio="none">
+      <polyline fill="none" stroke="#f6e05e" strokeWidth={3} points={points} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export default function AdminModulePage() {
   const [overview, setOverview] = useState<OverviewData | null>(fallbackOverview);
-  const [activities, setActivities] = useState<Array<any>>(fallbackActivities);
+  const [activities, setActivities] = useState<ActivityRecord[]>(fallbackActivities);
   const [range, setRange] = useState<"7d" | "30d" | "90d">("7d");
   const [filter, setFilter] = useState<"all" | "retention" | "company" | "peaje">("all");
 
@@ -70,8 +128,8 @@ export default function AdminModulePage() {
           cache: "no-store",
         });
         if (r.ok) {
-          const data = await r.json();
-          if (Array.isArray(data) && data.length > 0) setActivities(data);
+          const data: unknown = await r.json();
+          if (Array.isArray(data) && data.length > 0) setActivities(data as ActivityRecord[]);
         }
       } catch (e) {
         console.error("admin activity error", e);
@@ -153,44 +211,6 @@ export default function AdminModulePage() {
     URL.revokeObjectURL(url);
   };
 
-  function MetricCard({ label, value, prefix, badge = "Hoy" }: { label: string; value: string | number; prefix?: string; badge?: string }) {
-    return (
-      <Box bg="var(--soland-surface-0d0d0d)" p={4} borderRadius="xl" borderWidth={1} borderColor="whiteAlpha.100" boxShadow="sm">
-        <HStack justify="space-between" align="start">
-          <Box>
-            <Text fontSize="sm" color="gray.400">{label}</Text>
-            <Text fontSize="xl" fontWeight="bold" color="yellow.300" mt={2}>{prefix ?? ""}{value}</Text>
-          </Box>
-          <Badge colorScheme="yellow" variant="subtle">{badge}</Badge>
-        </HStack>
-      </Box>
-    );
-  }
-
-  function Sparkline({ data }: { data?: number[] }) {
-    if (!data || data.length === 0) {
-      return <Box height="60px" display="flex" alignItems="center" justifyContent="center" color="gray.500">sin datos</Box>;
-    }
-
-    const w = 620;
-    const h = 120;
-    const max = Math.max(...data);
-    const min = Math.min(...data);
-    const points = data
-      .map((v, i) => {
-        const x = (i / (data.length - 1)) * w;
-        const y = h - ((v - min) / (max - min || 1)) * h;
-        return `${x},${y}`;
-      })
-      .join(" ");
-
-    return (
-      <svg width="100%" height={h} viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none">
-        <polyline fill="none" stroke="#f6e05e" strokeWidth={3} points={points} strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    );
-  }
-
   return (
     <Box p={{ base: 4, md: 6 }} bg="var(--soland-surface-08080a)" minH="100vh" color="var(--soland-text-primary)">
       <Flex direction={{ base: "column", md: "row" }} align={{ base: "flex-start", md: "center" }} justify="space-between" gap={4} mb={6}>
@@ -232,7 +252,7 @@ export default function AdminModulePage() {
         <HStack gap={3}>
           <select
             value={filter}
-            onChange={(e) => setFilter(e.target.value as any)}
+            onChange={(e) => setFilter(e.target.value as ActivityFilter)}
             style={{
               background: "var(--soland-surface-111214)",
               color: "var(--soland-text-primary)",
@@ -334,7 +354,7 @@ export default function AdminModulePage() {
             {filteredActivities.length === 0 ? (
               <Text color="gray.500">Sin actividad reciente para este filtro</Text>
             ) : (
-              filteredActivities.map((row: any, index: number) => (
+              filteredActivities.map((row, index) => (
                 <Box key={`${row.action}-${index}`} bg="var(--soland-surface-121214)" borderRadius="lg" p={3} borderWidth={1} borderColor="whiteAlpha.100">
                   <Text fontSize="sm" color="gray.400">{new Date(row.date).toLocaleString("es-VE")}</Text>
                   <Text fontWeight="bold" mt={1}>{row.action}</Text>

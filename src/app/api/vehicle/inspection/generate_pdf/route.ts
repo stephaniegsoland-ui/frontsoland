@@ -10,14 +10,17 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ detail: "No autorizado." }, { status: 401 })
   }
 
-  let body: any = {}
+  let body: unknown
   try {
     body = await req.json()
   } catch {
     return NextResponse.json({ detail: "Cuerpo inválido." }, { status: 400 })
   }
 
-  const inspectionId = body?.inspection_id
+  const inspectionId =
+    typeof body === "object" && body !== null && "inspection_id" in body
+      ? body.inspection_id
+      : undefined
   if (!inspectionId) {
     return NextResponse.json({ detail: "inspection_id requerido." }, { status: 400 })
   }
@@ -44,7 +47,7 @@ export async function POST(req: NextRequest) {
           status: response.status,
           headers: responseHeaders,
         })
-      } catch (e) {
+      } catch {
         return new Response(responseBody, {
           status: response.status,
           headers: responseHeaders,

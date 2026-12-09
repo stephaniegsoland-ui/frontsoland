@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useMemo, useState, useTransition } from "react";
+import React, { useCallback, useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import {
   Box,
   Flex,
@@ -25,7 +25,6 @@ import {
   Car,
   MapPin,
   ClipboardCheck,
-  Scan,
   Clock,
   FileText,
   Brain,
@@ -276,6 +275,10 @@ interface CurrentUser {
   avatar_config?: AvatarConfig | null;
 }
 
+const subscribeToMount = () => () => {};
+const getMountedSnapshot = () => true;
+const getServerMountedSnapshot = () => false;
+
 function UserAvatar({ src, name, avatarConfig }: { src?: string | null; name: string; avatarConfig?: AvatarConfig | null }) {
   const photoConfig = src
     ? { ...DEFAULT_AVATAR_CONFIG, ...(avatarConfig ?? {}), mode: "foto" as const, usePhoto: true }
@@ -455,7 +458,11 @@ export function DashboardLayoutClient({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
-  const [mounted, setMounted] = useState(false);
+  const mounted = useSyncExternalStore(
+    subscribeToMount,
+    getMountedSnapshot,
+    getServerMountedSnapshot,
+  );
 
   const activePath = useMemo(() => {
     const candidates = menuSections.flatMap((section) => section.items.map((item) => item.path));
@@ -480,10 +487,10 @@ export function DashboardLayoutClient({
   }>(() => ({ pathname, open: defaultOpenSections }));
   const openSections = sectionExpansion.pathname === pathname ? sectionExpansion.open : defaultOpenSections;
 
-  const canAccessPath = (path: string) => {
+  const canAccessPath = useCallback((path: string) => {
     const permission = permissionForPath(path);
     return permission === null || hasModuleAccess(currentUser?.level ?? 1, currentUser?.permissions, permission);
-  };
+  }, [currentUser]);
 
   const hasCurrentRouteAccess = pathname === "/dashboard" || canAccessPath(pathname);
 
@@ -495,7 +502,7 @@ export function DashboardLayoutClient({
           items: section.items.filter((item) => canAccessPath(item.path)),
         }))
         .filter((section) => section.items.length > 0),
-    [currentUser]
+    [canAccessPath]
   );
   const sectionIsExpanded = (sectionTitle: string) => Boolean(openSections[sectionTitle]);
 
@@ -670,10 +677,6 @@ export function DashboardLayoutClient({
   );
 
   const firstName = username.split(" ")[0] || "Usuario";
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
   if (!mounted) {
     return null;
   }

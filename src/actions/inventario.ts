@@ -155,7 +155,7 @@ export async function createItemAction(
   }
 
   // 1. Inicializamos el diccionario de atributos
-  const attribute: Record<string, any> = {};
+  const attribute: Record<string, unknown> = {};
 
   // 2. Si hay una observación directa, la metemos al diccionario
   if (observacion && observacion.trim() !== "") {

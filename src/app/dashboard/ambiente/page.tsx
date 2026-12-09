@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getBackendUrl } from "@/lib/backend-url";
 import {
   Badge,
@@ -45,12 +45,6 @@ const initialDrills = [
   { title: "Simulacro de derrame químico", date: "06 sep", zone: "Bodega química", status: "Programado" },
   { title: "Evacuación por incendio ambiental", date: "18 sep", zone: "Planta principal", status: "Preparación" },
   { title: "Respuesta ante fuga de agua", date: "25 sep", zone: "Sistema de tratamiento", status: "Pendiente" },
-];
-
-const initialDocs = [
-  { title: "Plan de gestión ambiental", type: "PDF", owner: "Dpto. Ambiente" },
-  { title: "Monitoreo de calidad de agua", type: "XLSX", owner: "Laboratorio" },
-  { title: "Procedimiento de residuos peligrosos", type: "DOC", owner: "HSE" },
 ];
 
 const activities = [
@@ -100,10 +94,56 @@ const trendData = [
   { mes: "Jun", cumplimiento: 89 },
 ];
 
+type EnvironmentDocument = {
+  id: string;
+  title: string;
+  type: string;
+  owner: string;
+  filePath: string;
+  comment?: string | null;
+};
+
+type EnvironmentDocumentResponse = {
+  id: string;
+  title: string;
+  type: string;
+  owner: string;
+  file_name: string | null;
+  comment: string | null;
+};
+
+type EnvironmentTalkResponse = {
+  title: string;
+  date: string;
+  audience: string;
+  owner: string;
+};
+
+type EnvironmentDrillResponse = {
+  title: string;
+  date: string;
+  zone: string;
+  status: string;
+};
+
+const ENVIRONMENT_DOCUMENT_ACCEPT = ".pdf,.dwg,.dxf,.dwt,.dgn,.step,.stp,.iges,.igs,.stl,.png,.jpg,.jpeg,.tif,.tiff,.doc,.docx,.xls,.xlsx,.csv,.txt";
+const MAX_DOCUMENT_SIZE = 50 * 1024 * 1024;
+
+function getEnvironmentDocumentType(filename: string) {
+  const extension = filename.split(".").pop()?.toLowerCase();
+  if (["dwg", "dxf", "dwt", "dgn", "step", "stp", "iges", "igs", "stl"].includes(extension ?? "")) return "CAD";
+  if (["png", "jpg", "jpeg", "tif", "tiff"].includes(extension ?? "")) return "IMG";
+  if (["doc", "docx"].includes(extension ?? "")) return "DOC";
+  if (["xls", "xlsx"].includes(extension ?? "")) return "XLSX";
+  if (extension === "csv") return "CSV";
+  if (extension === "txt") return "TXT";
+  return "PDF";
+}
+
 export default function AmbienteDashboardPage() {
   const [talks, setTalks] = useState(initialTalks);
   const [drills, setDrills] = useState(initialDrills);
-  const [documents, setDocuments] = useState(initialDocs);
+  const [documents, setDocuments] = useState<EnvironmentDocument[]>([]);
   const [activeAction, setActiveAction] = useState<"talk" | "drill" | "document" | "history" | null>(null);
   const [newTalk, setNewTalk] = useState({ title: "", date: "", audience: "", owner: "" });
   const [newDrill, setNewDrill] = useState({ title: "", date: "", zone: "", status: "Programado" });
@@ -111,41 +151,62 @@ export default function AmbienteDashboardPage() {
   const [documentType, setDocumentType] = useState("PDF");
   const [documentComment, setDocumentComment] = useState("");
   const [uploadFile, setUploadFile] = useState<File | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [documentUploading, setDocumentUploading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const documentFileInputRef = useRef<HTMLInputElement>(null);
 
   const fetchEnvironmentData = async () => {
-    try {
-      setLoading(true);
-      const [talksRes, drillsRes, docsRes] = await Promise.all([
-        fetch(`${API_BASE_URL}/api/environment/talks`, { credentials: "include" }),
-        fetch(`${API_BASE_URL}/api/environment/drills`, { credentials: "include" }),
-        fetch(`${API_BASE_URL}/api/environment/documents`, { credentials: "include" }),
-      ]);
+    const [talksRes, drillsRes, docsRes] = await Promise.all([
+      fetch("/api/environment/talks"),
+      fetch("/api/environment/drills"),
+      fetch("/api/environment/documents"),
+    ]);
+    const talksData = talksRes.ok ? await talksRes.json() as EnvironmentTalkResponse[] : [];
+    const drillsData = drillsRes.ok ? await drillsRes.json() as EnvironmentDrillResponse[] : [];
+    if (!docsRes.ok) throw new Error("No se pudieron cargar los documentos ambientales.");
+    const docsData = await docsRes.json() as EnvironmentDocumentResponse[];
+    if (!Array.isArray(docsData)) throw new Error("La respuesta de documentos ambientales no es válida.");
 
-      if (talksRes.ok) {
-        const talksData = await talksRes.json();
-        if (Array.isArray(talksData) && talksData.length > 0) setTalks(talksData.map((item: any) => ({ title: item.title, date: item.date, audience: item.audience, owner: item.owner })));
-      }
-
-      if (drillsRes.ok) {
-        const drillsData = await drillsRes.json();
-        if (Array.isArray(drillsData) && drillsData.length > 0) setDrills(drillsData.map((item: any) => ({ title: item.title, date: item.date, zone: item.zone, status: item.status })));
-      }
-
-      if (docsRes.ok) {
-        const docsData = await docsRes.json();
-        if (Array.isArray(docsData) && docsData.length > 0) setDocuments(docsData.map((item: any) => ({ title: item.title, type: item.type, owner: item.owner })));
-      }
-    } catch (err) {
-      console.error("No se pudo cargar ambiente desde backend:", err);
-    } finally {
-      setLoading(false);
-    }
+    return {
+      talks: Array.isArray(talksData) && talksData.length > 0
+        ? talksData.map((item) => ({ title: item.title, date: item.date, audience: item.audience, owner: item.owner }))
+        : null,
+      drills: Array.isArray(drillsData) && drillsData.length > 0
+        ? drillsData.map((item) => ({ title: item.title, date: item.date, zone: item.zone, status: item.status }))
+        : null,
+      documents: docsData.map((item) => ({
+        id: item.id,
+        title: item.title,
+        type: item.type,
+        owner: item.owner,
+        filePath: item.file_name ?? "",
+        comment: item.comment ?? null,
+      })),
+    };
   };
 
   useEffect(() => {
-    fetchEnvironmentData();
+    let active = true;
+    void fetchEnvironmentData()
+      .then((data) => {
+        if (!active) return;
+        if (data.talks) setTalks(data.talks);
+        if (data.drills) setDrills(data.drills);
+        setDocuments(data.documents);
+        setError(null);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+        console.error("No se pudo cargar ambiente desde backend:", err);
+        setError(err instanceof Error ? err.message : "No se pudo cargar la información ambiental.");
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const totalCompliant = useMemo(() => Math.round((89 + 92 + 87 + 94) / 4), []);
@@ -159,10 +220,9 @@ export default function AmbienteDashboardPage() {
   const handleAddTalk = async () => {
     if (!newTalk.title.trim() || !newTalk.owner.trim()) return;
     try {
-      const response = await fetch(`${API_BASE_URL}/api/environment/talks`, {
+      const response = await fetch("/api/environment/talks", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        credentials: "include",
         body: JSON.stringify({
           title: newTalk.title.trim(),
           date: newTalk.date || "Próxima",
@@ -194,10 +254,9 @@ export default function AmbienteDashboardPage() {
   const handleAddDrill = async () => {
     if (!newDrill.title.trim() || !newDrill.zone.trim()) return;
     try {
-      const response = await fetch(`${API_BASE_URL}/api/environment/drills`, {
+      const response = await fetch("/api/environment/drills", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        credentials: "include",
         body: JSON.stringify({
           title: newDrill.title.trim(),
           date: newDrill.date || "Próxima",
@@ -227,38 +286,59 @@ export default function AmbienteDashboardPage() {
   };
 
   const handleAddDocument = async () => {
-    if (!documentName.trim()) return;
+    if (!documentName.trim()) {
+      setError("Ingresa el nombre del documento.");
+      return;
+    }
+    if (!uploadFile) {
+      setError("Selecciona un archivo para subir.");
+      return;
+    }
+    if (uploadFile.size > MAX_DOCUMENT_SIZE) {
+      setError("El archivo no puede superar los 50 MB.");
+      return;
+    }
+
+    setDocumentUploading(true);
     try {
       const formData = new FormData();
       formData.append("title", documentName.trim());
       formData.append("doc_type", documentType);
       formData.append("owner", "Dpto. Ambiente");
       if (documentComment.trim()) formData.append("comment", documentComment.trim());
-      if (uploadFile) formData.append("file", uploadFile);
+      formData.append("file", uploadFile);
 
-      const response = await fetch(`${API_BASE_URL}/api/environment/documents/upload`, {
+      const response = await fetch("/api/environment/documents/upload", {
         method: "POST",
-        credentials: "include",
         body: formData,
       });
 
       if (!response.ok) {
-        const detail = await response.text();
-        throw new Error(detail || "No se pudo guardar el documento");
+        const body = await response.json().catch(() => null);
+        throw new Error(body?.detail || "No se pudo guardar el documento.");
       }
 
-      const savedDocument = await response.json();
-      const filePath = savedDocument.file_name || savedDocument.file || "";
-      setDocuments((prev) => [{ title: savedDocument.title, type: savedDocument.type, owner: savedDocument.owner, filePath }, ...prev]);
+      const savedDocument = await response.json() as EnvironmentDocumentResponse;
+      setDocuments((prev) => [{
+        id: savedDocument.id,
+        title: savedDocument.title,
+        type: savedDocument.type,
+        owner: savedDocument.owner,
+        filePath: savedDocument.file_name ?? "",
+        comment: savedDocument.comment ?? null,
+      }, ...prev]);
       setDocumentName("");
       setDocumentType("PDF");
       setDocumentComment("");
       setUploadFile(null);
+      if (documentFileInputRef.current) documentFileInputRef.current.value = "";
       setError(null);
       setActiveAction("document");
     } catch (err) {
       console.error(err);
       setError(err instanceof Error ? err.message : "No se pudo guardar el documento. Revisa que el backend esté disponible.");
+    } finally {
+      setDocumentUploading(false);
     }
   };
 
@@ -517,7 +597,7 @@ export default function AmbienteDashboardPage() {
           <Box bg="var(--soland-surface-111214)" border="1px solid" borderColor="whiteAlpha.100" borderRadius="xl" p={4}>
             <Flex justify="space-between" align="center" mb={4}>
               <Heading as="h3" size="md">Archivos importantes</Heading>
-              <Button size="sm" colorScheme="green">
+              <Button size="sm" colorScheme="green" disabled={documentUploading} onClick={() => documentFileInputRef.current?.click()}>
                 <HStack gap={2}>
                   <Upload size={15} />
                   <Text>Subir</Text>
@@ -526,7 +606,7 @@ export default function AmbienteDashboardPage() {
             </Flex>
             <Stack gap={3}>
               {documents.map((item) => (
-                <Flex key={item.title} justify="space-between" align="center" bg="var(--soland-surface-0b0b0c)" borderRadius="lg" p={3} border="1px solid" borderColor="whiteAlpha.100">
+                <Flex key={item.id} justify="space-between" align="center" bg="var(--soland-surface-0b0b0c)" borderRadius="lg" p={3} border="1px solid" borderColor="whiteAlpha.100">
                   <HStack gap={3}>
                     <Box bg="green.500/10" color="green.300" borderRadius="md" p={2}>
                       <Download size={16} />
@@ -534,24 +614,28 @@ export default function AmbienteDashboardPage() {
                     <Box>
                       <Text fontWeight="bold">{item.title}</Text>
                       <Text fontSize="sm" color="gray.400">{item.type} • {item.owner}</Text>
+                      {item.comment && <Text fontSize="sm" color="gray.400">{item.comment}</Text>}
                     </Box>
                   </HStack>
                   <Button
                     size="sm"
                     variant="outline"
                     colorScheme="green"
+                    disabled={!item.filePath}
                     onClick={() => {
-                      const fileUrl = (item as any).filePath || (item as any).file_name || "";
-                      if (fileUrl) {
-                        const url = `${API_BASE_URL}${fileUrl}`;
+                      if (item.filePath) {
+                        const url = `${API_BASE_URL}${item.filePath}`;
                         window.open(url, "_blank", "noopener,noreferrer");
                       }
                     }}
                   >
-                    Abrir
+                    {item.filePath ? "Abrir" : "Sin archivo"}
                   </Button>
                 </Flex>
               ))}
+              {!loading && documents.length === 0 && (
+                <Text color="gray.400" fontSize="sm">No hay documentos ambientales cargados.</Text>
+              )}
             </Stack>
           </Box>
 
@@ -560,7 +644,7 @@ export default function AmbienteDashboardPage() {
             <VStack align="stretch" gap={3}>
               <Box>
                 <Text fontSize="sm" color="gray.400" mb={1}>Nombre</Text>
-                <Input value={documentName} onChange={(e) => setDocumentName(e.target.value)} bg="var(--soland-surface-0b0b0c)" borderColor="whiteAlpha.200" />
+                <Input value={documentName} onChange={(e) => setDocumentName(e.target.value)} maxLength={200} required bg="var(--soland-surface-0b0b0c)" borderColor="whiteAlpha.200" />
               </Box>
 
               <Box>
@@ -570,6 +654,9 @@ export default function AmbienteDashboardPage() {
                   <option value="DOC">DOC</option>
                   <option value="XLSX">XLSX</option>
                   <option value="IMG">IMG</option>
+                  <option value="CAD">CAD</option>
+                  <option value="CSV">CSV</option>
+                  <option value="TXT">TXT</option>
                 </select>
               </Box>
 
@@ -580,10 +667,25 @@ export default function AmbienteDashboardPage() {
 
               <Box>
                 <Text fontSize="sm" color="gray.400" mb={1}>Archivo</Text>
-                <Input type="file" bg="var(--soland-surface-0b0b0c)" borderColor="whiteAlpha.200" p={2} onChange={(e) => setUploadFile(e.target.files?.[0] ?? null)} />
+                <Input
+                  ref={documentFileInputRef}
+                  type="file"
+                  accept={ENVIRONMENT_DOCUMENT_ACCEPT}
+                  required
+                  disabled={documentUploading}
+                  bg="var(--soland-surface-0b0b0c)"
+                  borderColor="whiteAlpha.200"
+                  p={2}
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] ?? null;
+                    setUploadFile(file);
+                    if (file) setDocumentType(getEnvironmentDocumentType(file.name));
+                  }}
+                />
+                {uploadFile && <Text fontSize="xs" color="gray.400" mt={1}>{uploadFile.name}</Text>}
               </Box>
 
-              <Button colorScheme="green" onClick={handleAddDocument}>
+              <Button colorScheme="green" onClick={handleAddDocument} loading={documentUploading} disabled={documentUploading}>
                 <HStack gap={2}>
                   <ShieldCheck size={16} />
                   <Text>Guardar documento</Text>

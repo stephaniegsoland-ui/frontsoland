@@ -11,8 +11,6 @@ import {
   Image,
   IconButton,
   HStack,
-  Input,
-  InputGroup,
   Badge,
 } from "@chakra-ui/react";
 import NextLink from "next/link";
@@ -32,7 +30,6 @@ import {
   FileText,
   Brain,
   Settings,
-  Search,
   Leaf,
   Menu,
   LogOut,
@@ -455,7 +452,6 @@ export function DashboardLayoutClient({
 }: DashboardLayoutClientProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const [searchText, setSearchText] = useState("");
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [isPending, startTransition] = useTransition();
@@ -496,18 +492,12 @@ export function DashboardLayoutClient({
       menuSections
         .map((section) => ({
           ...section,
-          items: section.items.filter(
-            (item) =>
-              canAccessPath(item.path) &&
-              (item.name.toLowerCase().includes(searchText.toLowerCase()) ||
-              item.path.toLowerCase().includes(searchText.toLowerCase()))
-          ),
+          items: section.items.filter((item) => canAccessPath(item.path)),
         }))
         .filter((section) => section.items.length > 0),
-    [currentUser, searchText]
+    [currentUser]
   );
-  const isSearching = searchText.trim().length > 0;
-  const sectionIsExpanded = (sectionTitle: string) => isSearching || Boolean(openSections[sectionTitle]);
+  const sectionIsExpanded = (sectionTitle: string) => Boolean(openSections[sectionTitle]);
 
   const handleLogout = () => {
     startTransition(async () => {
@@ -519,23 +509,6 @@ export function DashboardLayoutClient({
     <Box bg="var(--soland-surface-0a0a0a)" h="100%" display="flex" flexDirection="column">
       <Box p={4} borderBottom="1px solid" borderColor="whiteAlpha.100">
         <SolandLogo />
-        <Text mt={2} fontSize="xs" color="gray.500">
-          Menú de navegación
-        </Text>
-
-        <Box mt={4}>
-          <InputGroup startElement={<Box pl={3} color="gray.400"><Search size={16} /></Box>}>
-            <Input
-              placeholder="Buscar ruta..."
-              value={searchText}
-              onChange={(event) => setSearchText(event.target.value)}
-              bg="whiteAlpha.50"
-              borderColor="whiteAlpha.200"
-              color="var(--soland-text-primary)"
-              _placeholder={{ color: "gray.500" }}
-            />
-          </InputGroup>
-        </Box>
       </Box>
 
       <Box flex="1" overflowY="auto" px={3} py={4} css={{
@@ -555,7 +528,6 @@ export function DashboardLayoutClient({
                   size="sm"
                   variant="ghost"
                   color="gray.400"
-                  disabled={isSearching}
                   onClick={() => setSectionExpansion({
                     pathname,
                     open: { ...openSections, [section.title]: !openSections[section.title] },
@@ -692,9 +664,6 @@ export function DashboardLayoutClient({
               <Text>Cerrar sesión</Text>
             </HStack>
           </Button>
-          <Text fontSize="xs" color="gray.500">
-            Usa el buscador o expande secciones para encontrar rutas rápido.
-          </Text>
         </VStack>
       </Box>
     </Box>

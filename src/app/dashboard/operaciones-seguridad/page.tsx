@@ -11,9 +11,7 @@ import {
   HStack,
   Input,
   SimpleGrid,
-  Stack,
   Text,
-  Textarea,
   VStack,
 } from "@chakra-ui/react";
 import NextLink from "next/link";
@@ -22,12 +20,9 @@ import {
   AlertTriangle,
   BookOpen,
   CalendarDays,
-  CheckCircle2,
   ClipboardCheck,
-  FileText,
-  ShieldCheck,
-  Upload,
 } from "lucide-react";
+import SecurityDocumentsClient from "./SecurityDocumentsClient";
 import {
   Area,
   AreaChart,
@@ -35,8 +30,6 @@ import {
   BarChart,
   CartesianGrid,
   Cell,
-  Line,
-  LineChart,
   Pie,
   PieChart,
   ResponsiveContainer,
@@ -71,12 +64,6 @@ const activities = [
   { day: "Vie", label: "Cierre documental", time: "12:00" },
 ];
 
-const docs = [
-  { title: "Procedimientos de seguridad", type: "PDF", owner: "SS.OO." },
-  { title: "Cronograma de capacitaciones", type: "XLSX", owner: "RRHH" },
-  { title: "Checklist de inspección", type: "DOC", owner: "Seguridad" },
-];
-
 const statusColors: Record<string, string> = {
   "OK": "green",
   "En revisión": "yellow",
@@ -108,9 +95,6 @@ const statusTotalData = [
 ];
 
 export default function SeguridadDashboardPage() {
-  const [documentName, setDocumentName] = useState("");
-  const [documentType, setDocumentType] = useState("PDF");
-  const [comment, setComment] = useState("");
   const [filter, setFilter] = useState("todos");
   const [activeAction, setActiveAction] = useState<"inspection" | "talk" | "drill" | "history" | null>(null);
   const [inspections, setInspections] = useState(initialInspections);
@@ -438,74 +422,7 @@ export default function SeguridadDashboardPage() {
           </Box>
         </Grid>
 
-        <Grid templateColumns={{ base: "1fr", lg: "1.2fr 0.8fr" }} gap={6}>
-          <Box id="documentacion-panel" bg="var(--soland-surface-111214)" border="1px solid" borderColor="whiteAlpha.100" borderRadius="xl" p={4}>
-            <Flex justify="space-between" align="center" mb={4}>
-              <Heading as="h3" size="md">Documentación</Heading>
-              <Button size="sm" colorScheme="yellow">
-                <HStack gap={2}>
-                  <Upload size={15} />
-                  <Text>Subir archivo</Text>
-                </HStack>
-              </Button>
-            </Flex>
-
-            <Stack gap={3}>
-              {docs.map((item) => (
-                <Flex key={item.title} justify="space-between" align="center" bg="var(--soland-surface-0b0b0c)" borderRadius="lg" p={3} border="1px solid" borderColor="whiteAlpha.100">
-                  <HStack gap={3}>
-                    <Box bg="blue.500/10" color="blue.300" borderRadius="md" p={2}>
-                      <FileText size={16} />
-                    </Box>
-                    <Box>
-                      <Text fontWeight="bold">{item.title}</Text>
-                      <Text fontSize="sm" color="gray.400">{item.type} • {item.owner}</Text>
-                    </Box>
-                  </HStack>
-                  <Button size="sm" variant="outline" colorScheme="yellow">Abrir</Button>
-                </Flex>
-              ))}
-            </Stack>
-          </Box>
-
-          <Box bg="var(--soland-surface-111214)" border="1px solid" borderColor="whiteAlpha.100" borderRadius="xl" p={4}>
-            <Heading as="h3" size="md" mb={4}>Registrar documento</Heading>
-
-            <VStack align="stretch" gap={3}>
-              <Box>
-                <Text fontSize="sm" color="gray.400" mb={1}>Nombre</Text>
-                <Input value={documentName} onChange={(e) => setDocumentName(e.target.value)} bg="var(--soland-surface-0b0b0c)" borderColor="whiteAlpha.200" />
-              </Box>
-
-              <Box>
-                <Text fontSize="sm" color="gray.400" mb={1}>Tipo</Text>
-                <select value={documentType} onChange={(event) => setDocumentType(event.target.value)} style={{ width: "100%", background: "var(--soland-surface-0b0b0c)", color: "var(--soland-text-primary)", border: "1px solid var(--soland-border-subtle)", borderRadius: "8px", padding: "8px 12px", fontSize: "14px" }}>
-                  <option value="PDF">PDF</option>
-                  <option value="DOC">DOC</option>
-                  <option value="XLSX">XLSX</option>
-                  <option value="IMG">IMG</option>
-                </select>
-              </Box>
-
-              <Box>
-                <Text fontSize="sm" color="gray.400" mb={1}>Comentario</Text>
-                <Textarea value={comment} onChange={(e) => setComment(e.target.value)} bg="var(--soland-surface-0b0b0c)" borderColor="whiteAlpha.200" rows={4} />
-              </Box>
-
-              <Box>
-                <Text fontSize="sm" color="gray.400" mb={1}>Archivo</Text>
-                <Input type="file" bg="var(--soland-surface-0b0b0c)" borderColor="whiteAlpha.200" p={2} />
-              </Box>
-
-              <Button colorScheme="yellow">
-                <HStack gap={2}>
-                  <ShieldCheck size={16} />
-                  <Text>Guardar documento</Text>
-                </HStack>
-              </Button>
-            </VStack>
-          </Box>
-        </Grid>
+        <SecurityDocumentsClient />
 
         <Box bg="var(--soland-surface-111214)" border="1px solid" borderColor="whiteAlpha.100" borderRadius="xl" p={4}>
           <Flex justify="space-between" align="center" mb={4}>

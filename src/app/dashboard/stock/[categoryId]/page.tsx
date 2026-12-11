@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { getBackendUrl } from "@/lib/backend-url";
+import { getCurrentUser } from "@/actions/auth";
 import { CategoryClient } from "./CategoryClient";
 
 interface CategoryPageProps {
@@ -13,6 +14,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
   const { categoryId } = await params;
   const cookieStore = await cookies();
   const token = cookieStore.get("access_token")?.value;
+  const user = await getCurrentUser();
 
   if (!token) return notFound();
 
@@ -53,6 +55,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
       categoryId={parseInt(categoryId)} 
       categoryName={categoryName} 
       items={items} 
+      canManageInventory={Boolean(user && (user.is_superuser || user.level <= 2))}
     />
   );
 }

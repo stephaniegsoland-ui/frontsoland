@@ -18,7 +18,9 @@ import {
   ArrowRight,
   Bell,
   Boxes,
+  CalendarDays,
   ClipboardCheck,
+  ClipboardList,
   FileStack,
   Package,
   ShoppingCart,
@@ -40,6 +42,7 @@ interface ResumenItem {
   id?: string;
   name: string;
   cantidad: number;
+  minimum_quantity?: number;
   category?: string;
   fill?: string;
 }
@@ -59,8 +62,6 @@ interface DashboardOverviewClientProps {
 }
 
 const COLORS = ["#facc15", "#38bdf8", "#34d399", "#fb923c", "#c084fc", "#f472b6"];
-const LOW_STOCK_THRESHOLD = 5;
-
 function normalizeColor(color: string | undefined, index: number) {
   return color && /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(color)
     ? color
@@ -103,7 +104,7 @@ export function DashboardOverviewClient({
   );
   const lowStockItems = useMemo(
     () => inventoryItems
-      .filter((item) => Number(item.cantidad) <= LOW_STOCK_THRESHOLD)
+      .filter((item) => Number(item.cantidad) <= Number(item.minimum_quantity ?? 5))
       .sort((a, b) => Number(a.cantidad) - Number(b.cantidad)),
     [inventoryItems],
   );
@@ -115,9 +116,10 @@ export function DashboardOverviewClient({
 
     inventoryItems.forEach((item) => {
       const quantity = Number(item.cantidad);
+      const minimum = Number(item.minimum_quantity ?? 5);
       if (!Number.isFinite(quantity)) return;
       if (quantity <= 0) out += 1;
-      else if (quantity <= LOW_STOCK_THRESHOLD) low += 1;
+      else if (quantity <= minimum) low += 1;
       else available += 1;
     });
 
@@ -160,6 +162,16 @@ export function DashboardOverviewClient({
   const visibleQuickLinks = userLevel === undefined
     ? []
     : quickLinks.filter(({ permission }) => hasModuleAccess(userLevel, userPermissions, permission));
+  const canAccessModule = (permission: ModulePermission) =>
+    userLevel !== undefined && hasModuleAccess(userLevel, userPermissions, permission);
+  const quickActions = [
+    { label: "Crear o asignar tarea", detail: "Organiza una acción con responsable y fecha límite", href: "/dashboard/tareas", icon: ClipboardList, visible: canAccessModule("tareas") },
+    { label: "Abrir agenda", detail: "Consulta vencimientos y programa videollamadas", href: "/dashboard/agenda", icon: CalendarDays, visible: canAccessModule("agenda") },
+    { label: "Revisar existencias", detail: "Atiende artículos agotados o bajo mínimo", href: "/dashboard/stock", icon: Package, visible: canAccessModule("stock") },
+    { label: "Nueva solicitud de compra", detail: "Inicia una solicitud para abastecimiento", href: "/dashboard/procura", icon: ShoppingCart, visible: canAccessModule("procura") },
+    { label: "Gestionar vehículos", detail: "Consulta el estado y mantenimiento de la flota", href: "/dashboard/vehiculos", icon: Truck, visible: canAccessModule("vehiculos") },
+    { label: "Bitácora de auditoría", detail: "Revisa cambios administrativos y operativos", href: "/dashboard/configuracion#audit-log", icon: ClipboardCheck, visible: userLevel === 1 },
+  ].filter((action) => action.visible);
   const inventoryHasError = Boolean(errorMessage);
 
   const metrics = [
@@ -187,7 +199,7 @@ export function DashboardOverviewClient({
     {
       label: "Stock bajo",
       value: lowStockItems.length,
-      detail: `${outOfStockCount} agotados · máximo ${LOW_STOCK_THRESHOLD} unidades`,
+      detail: `${outOfStockCount} agotados · mínimos definidos por artículo`,
       color: lowStockItems.length > 0 ? "orange.300" : "green.300",
       icon: ArrowDownToLine,
     },
@@ -199,6 +211,77 @@ export function DashboardOverviewClient({
       icon: Bell,
     },
   ];
+  if (userLevel != null && userLevel <= 2) {
+    metrics.push({
+      label: "Aprobaciones pendientes",
+      value: moduleData.pendingApprovals,
+      detail: userLevel === 2 ? "Esperan revisión de supervisor" : "Esperan decisión administrativa",
+      color: moduleData.pendingApprovals > 0 ? "orange.300" : "green.300",
+      icon: ClipboardCheck,
+    });
+  }
+  const efficiencyKpis = moduleData.efficiencyKpis;
+  const fleetAvailability = efficiencyKpis && efficiencyKpis.total_vehicles > 0
+    ? Math.round((efficiencyKpis.available_vehicles / efficiencyKpis.total_vehicles) * 100)
+    : 0;
+  const operationalMetrics = efficiencyKpis
+    ? [
+        { label: "Tareas abiertas", value: efficiencyKpis.open_tasks, detail: "Asignadas o en progreso", color: "cyan.300" },
+        { label: "Tareas vencidas", value: efficiencyKpis.overdue_tasks, detail: "Pendientes después del plazo", color: efficiencyKpis.overdue_tasks ? "orange.300" : "green.300" },
+        { label: "Escaladas", value: efficiencyKpis.escalated_tasks, detail: "Notificadas al supervisor", color: efficiencyKpis.escalated_tasks ? "red.300" : "green.300" },
+        { label: "Stock agotado", value: efficiencyKpis.out_of_stock_items, detail: `${efficiencyKpis.low_stock_items} productos bajo mínimo`, color: efficiencyKpis.out_of_stock_items ? "red.300" : "green.300" },
+        { label: "Disponibilidad de flota", value: `${fleetAvailability}%`, detail: `${efficiencyKpis.available_vehicles}/${efficiencyKpis.total_vehicles} vehículos activos`, color: fleetAvailability < 80 ? "orange.300" : "green.300" },
+        { label: "Tiempo de aprobación", value: efficiencyKpis.average_approval_hours_30d == null ? "—" : `${efficiencyKpis.average_approval_hours_30d} h`, detail: "Promedio de últimos 30 días", color: "yellow.300" },
+      ]
+    : [];
+  const recommendations: Array<{ title: string; detail: string; href: string; priority: number }> = [];
+  if (efficiencyKpis?.overdue_tasks && userLevel !== undefined) {
+      recommendations.push({
+        title: "Atender tareas vencidas",
+        detail: `${efficiencyKpis.overdue_tasks} tarea(s) requieren seguimiento inmediato.`,
+        href: "/dashboard/tareas",
+        priority: 1,
+      });
+  }
+  if (efficiencyKpis?.out_of_stock_items && canAccessModule("stock")) {
+      recommendations.push({
+        title: "Reponer productos agotados",
+        detail: `${efficiencyKpis.out_of_stock_items} producto(s) están sin existencias.`,
+        href: "/dashboard/stock",
+        priority: 1,
+      });
+  }
+  if (moduleData.pendingApprovals > 0 && userLevel != null && userLevel <= 2 && canAccessModule("procura")) {
+      recommendations.push({
+        title: "Revisar aprobaciones pendientes",
+        detail: `${moduleData.pendingApprovals} solicitud(es) esperan tu revisión.`,
+        href: "/dashboard/procura",
+        priority: 1,
+      });
+  }
+  if (efficiencyKpis?.low_stock_items && !efficiencyKpis.out_of_stock_items && canAccessModule("stock")) {
+      recommendations.push({
+        title: "Planificar reposición",
+        detail: `${efficiencyKpis.low_stock_items} producto(s) están por debajo de su mínimo.`,
+        href: "/dashboard/stock",
+        priority: 2,
+      });
+  }
+  if (
+      efficiencyKpis?.total_vehicles
+      && fleetAvailability < 80
+      && canAccessModule("vehiculos")
+  ) {
+      recommendations.push({
+        title: "Revisar disponibilidad de flota",
+        detail: `Solo ${fleetAvailability}% de los vehículos figura disponible.`,
+        href: "/dashboard/vehiculos",
+        priority: 2,
+      });
+  }
+  const prioritizedRecommendations = recommendations
+      .sort((a, b) => a.priority - b.priority)
+      .slice(0, 4);
 
   return (
     <Box
@@ -244,7 +327,7 @@ export function DashboardOverviewClient({
         )}
 
         <Grid
-          templateColumns={{ base: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))", xl: "repeat(5, minmax(0, 1fr))" }}
+          templateColumns={{ base: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))", xl: "repeat(6, minmax(0, 1fr))" }}
           gap={{ base: 2, md: 3 }}
           mb={5}
         >
@@ -288,6 +371,103 @@ export function DashboardOverviewClient({
               </Flex>
             );
           })}
+        </Grid>
+
+        {operationalMetrics.length > 0 && (
+          <Box mb={5}>
+            <Text fontSize="sm" color="gray.400" fontWeight="bold" textTransform="uppercase" letterSpacing="wide" mb={2}>
+              Eficiencia operativa
+            </Text>
+            <Grid templateColumns={{ base: "repeat(2, minmax(0, 1fr))", lg: "repeat(3, minmax(0, 1fr))", xl: "repeat(6, minmax(0, 1fr))" }} gap={2}>
+              {operationalMetrics.map((metric) => (
+                <Box key={metric.label} p={3} bg="var(--soland-surface-18181b)" border="1px solid" borderColor="whiteAlpha.100" borderRadius="xl">
+                  <Text fontSize="xs" color="gray.400" fontWeight="semibold">{metric.label}</Text>
+                  <Text fontSize="xl" fontWeight="extrabold" color={metric.color} mt={1}>{metric.value}</Text>
+                  <Text fontSize="xs" color="gray.500" mt={1}>{metric.detail}</Text>
+                </Box>
+              ))}
+            </Grid>
+          </Box>
+        )}
+
+        <Grid templateColumns={{ base: "1fr", xl: "minmax(0, 1fr) minmax(0, 1fr)" }} gap={4} mb={5}>
+          <Box p={{ base: 4, md: 5 }} bg="var(--soland-surface-18181b)" border="1px solid" borderColor="whiteAlpha.100" borderRadius="2xl">
+            <Flex align="center" justify="space-between" mb={4}>
+              <Box>
+                <Text fontSize="lg" fontWeight="bold">Centro de acciones</Text>
+                <Text color="gray.400" fontSize="sm">Accede directamente a las tareas operativas frecuentes.</Text>
+              </Box>
+              <ArrowRight size={20} color="var(--soland-accent-text)" />
+            </Flex>
+            <Grid templateColumns={{ base: "1fr", md: "repeat(2, minmax(0, 1fr))" }} gap={2}>
+              {quickActions.map((action) => {
+                const Icon = action.icon;
+                return (
+                  <NextLink key={action.label} href={action.href} style={{ textDecoration: "none" }}>
+                    <Flex
+                      h="full"
+                      minH="76px"
+                      align="center"
+                      gap={3}
+                      p={3}
+                      bg="var(--soland-surface-111114)"
+                      border="1px solid"
+                      borderColor="whiteAlpha.100"
+                      borderRadius="lg"
+                      _hover={{ borderColor: "yellow.400", bg: "whiteAlpha.50" }}
+                    >
+                      <Icon size={19} color="#facc15" />
+                      <Box>
+                        <Text color="gray.100" fontSize="sm" fontWeight="semibold">{action.label}</Text>
+                        <Text color="gray.500" fontSize="xs" mt={1}>{action.detail}</Text>
+                      </Box>
+                    </Flex>
+                  </NextLink>
+                );
+              })}
+            </Grid>
+          </Box>
+
+          <Box p={{ base: 4, md: 5 }} bg="var(--soland-surface-18181b)" border="1px solid" borderColor="whiteAlpha.100" borderRadius="2xl">
+            <Flex align="center" justify="space-between" mb={4}>
+              <Box>
+                <Text fontSize="lg" fontWeight="bold">Sugerencias priorizadas</Text>
+                <Text color="gray.400" fontSize="sm">Recomendaciones basadas en indicadores actuales.</Text>
+              </Box>
+              <AlertTriangle size={20} color="#facc15" />
+            </Flex>
+            {prioritizedRecommendations.length ? (
+              <VStack align="stretch" gap={2}>
+                {prioritizedRecommendations.map((recommendation) => (
+                  <NextLink key={recommendation.title} href={recommendation.href} style={{ textDecoration: "none" }}>
+                    <Flex
+                      align="center"
+                      justify="space-between"
+                      gap={3}
+                      p={3}
+                      bg="var(--soland-surface-111114)"
+                      border="1px solid"
+                      borderColor={recommendation.priority === 1 ? "orange.800" : "whiteAlpha.100"}
+                      borderRadius="lg"
+                      _hover={{ borderColor: "yellow.400" }}
+                    >
+                      <Box>
+                        <Text color="gray.100" fontSize="sm" fontWeight="semibold">{recommendation.title}</Text>
+                        <Text color="gray.500" fontSize="xs" mt={1}>{recommendation.detail}</Text>
+                      </Box>
+                      <Badge flexShrink={0} colorPalette={recommendation.priority === 1 ? "orange" : "yellow"}>
+                        {recommendation.priority === 1 ? "Prioridad alta" : "Recomendado"}
+                      </Badge>
+                    </Flex>
+                  </NextLink>
+                ))}
+              </VStack>
+            ) : (
+              <Flex minH="120px" align="center" justify="center" textAlign="center">
+                <Text color="green.300" fontSize="sm">No hay acciones prioritarias según los indicadores disponibles.</Text>
+              </Flex>
+            )}
+          </Box>
         </Grid>
 
         <Grid templateColumns={{ base: "1fr", xl: "minmax(0, 1.4fr) minmax(320px, 1fr)" }} gap={4} mb={4} alignItems="stretch">
@@ -334,7 +514,7 @@ export function DashboardOverviewClient({
             <Flex align="center" justify="space-between" gap={3} mb={4}>
               <Box>
                 <Text fontSize="lg" fontWeight="bold">Productos por reponer</Text>
-                <Text color="gray.400" fontSize="sm">Existencia igual o menor a {LOW_STOCK_THRESHOLD} unidades.</Text>
+                <Text color="gray.400" fontSize="sm">Cada producto usa su mínimo de inventario configurado.</Text>
               </Box>
               <Badge colorPalette={lowStockItems.length > 0 ? "orange" : "green"} variant="subtle">
                 {lowStockItems.length} productos
@@ -346,7 +526,7 @@ export function DashboardOverviewClient({
               <Flex minH="180px" align="center" justify="center" direction="column" gap={2} textAlign="center">
                 <Package size={28} color="#4ade80" />
                 <Text color="gray.300" fontWeight="semibold">No hay productos por reponer</Text>
-                <Text color="gray.500" fontSize="sm">Los productos con 5 unidades o menos aparecerán aquí.</Text>
+                <Text color="gray.500" fontSize="sm">Los productos bajo su mínimo configurado aparecerán aquí.</Text>
               </Flex>
             ) : (
               <VStack align="stretch" gap={2}>

@@ -14,6 +14,7 @@ import {
   Image as ChakraImage,
 } from "@chakra-ui/react";
 import { AlertTriangle, Fuel, Gauge, MapPin, Navigation, Pause, Play, Radio, RotateCcw, Thermometer, Truck } from "lucide-react";
+import { completeVehicleServiceAction } from "@/actions/vehiculos";
 
 interface Vehicle {
   id: string;
@@ -21,6 +22,8 @@ interface Vehicle {
   model: string;
   status: string;
   km_actual: number;
+  service_interval_km?: number | null;
+  last_service_km?: number | null;
   driver?: Driver | null;
   photoUrl?: string | null;
 }
@@ -43,6 +46,8 @@ interface MapVehicle {
   route: readonly { lat: number; lng: number }[];
   isDemo: boolean;
   telemetry: VehicleTelemetry | null;
+  serviceIntervalKm: number | null;
+  lastServiceKm: number | null;
 }
 
 interface VehicleTelemetry {
@@ -65,6 +70,7 @@ interface VehicleMonitorClientProps {
   photoError?: string;
   telemetry: VehicleTelemetry[];
   telemetryError?: string;
+  canManageMaintenance: boolean;
 }
 
 const DEMO_HILUX_IMAGE = "/toyota-hilux-2025-australia.png";
@@ -137,6 +143,7 @@ export function VehicleMonitorClient({
   photoError,
   telemetry,
   telemetryError,
+  canManageMaintenance,
 }: VehicleMonitorClientProps) {
   const [simulationRunning, setSimulationRunning] = useState(false);
   const [simulationStep, setSimulationStep] = useState(0);
@@ -170,6 +177,8 @@ export function VehicleMonitorClient({
           route: liveRoute,
           isDemo: vehicleTelemetry?.latitude == null || vehicleTelemetry.longitude == null,
           telemetry: vehicleTelemetry,
+          serviceIntervalKm: vehicle.service_interval_km ?? null,
+          lastServiceKm: vehicle.last_service_km ?? null,
         };
       })
     : DEMO_VEHICLES.map((vehicle) => ({
@@ -184,6 +193,8 @@ export function VehicleMonitorClient({
         route: vehicle.route,
         isDemo: true,
         telemetry: null,
+        serviceIntervalKm: null,
+        lastServiceKm: null,
       }));
   const selectedVehicle = mapVehicles.find((vehicle) => vehicle.id === selectedVehicleId) ?? mapVehicles[0];
   const selectedVehicleIndex = mapVehicles.indexOf(selectedVehicle);
@@ -194,6 +205,10 @@ export function VehicleMonitorClient({
     ? { lat: selectedVehicle.telemetry.latitude, lng: selectedVehicle.telemetry.longitude }
     : null;
   const mapCenter = livePosition ?? DEMO_MAP_CENTER;
+  const nextServiceKm = selectedVehicle.serviceIntervalKm != null && selectedVehicle.lastServiceKm != null
+    ? selectedVehicle.serviceIntervalKm + selectedVehicle.lastServiceKm
+    : null;
+  const serviceRemainingKm = nextServiceKm == null ? null : nextServiceKm - selectedVehicle.km;
   const selectedRoutePoints = mapSize.width > 0
     ? selectedVehicle.route.map((point) => projectToDemoMap(point, mapSize.width, mapSize.height, mapCenter))
     : [];
@@ -500,6 +515,38 @@ export function VehicleMonitorClient({
               {selectedVehicle.driver?.role && <Text fontSize="sm" color="gray.400">{selectedVehicle.driver.role}</Text>}
               {selectedVehicle.driver?.email && <Text fontSize="sm" color="gray.400">{selectedVehicle.driver.email}</Text>}
             </Box>
+            {selectedVehicle.serviceIntervalKm != null && (
+              <Box mt={3} p={3} borderRadius="md" bg="var(--soland-surface-18181b)">
+                <Text fontSize="xs" color="gray.400">Mantenimiento preventivo</Text>
+                {nextServiceKm == null ? (
+                  <Text fontSize="sm" color="orange.300">Registra el kilometraje del último servicio para calcular el próximo.</Text>
+                ) : (
+                  <Text fontSize="sm" color={serviceRemainingKm! <= 0 ? "red.300" : serviceRemainingKm! <= 500 ? "orange.300" : "green.300"}>
+                    Próximo servicio: {nextServiceKm.toLocaleString("es-ES")} km
+                    {serviceRemainingKm! <= 0
+                      ? ` · vencido hace ${Math.abs(serviceRemainingKm!).toLocaleString("es-ES")} km`
+                      : ` · faltan ${serviceRemainingKm!.toLocaleString("es-ES")} km`}
+                  </Text>
+                )}
+                {canManageMaintenance && nextServiceKm != null && serviceRemainingKm! <= 0 && (
+                  <Button
+                    mt={2}
+                    size="xs"
+                    colorPalette="yellow"
+                    onClick={async () => {
+                      const result = await completeVehicleServiceAction(selectedVehicle.id);
+                      if (result.error) {
+                        window.alert(result.error);
+                      } else {
+                        window.location.reload();
+                      }
+                    }}
+                  >
+                    Registrar servicio realizado
+                  </Button>
+                )}
+              </Box>
+            )}
             <Box mt={3}>
               <Text fontSize="xs" color="gray.400" mb={2}>Ruta simulada · puntos del recorrido</Text>
               <VStack align="stretch" gap={1}>

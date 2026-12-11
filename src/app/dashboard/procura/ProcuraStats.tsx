@@ -10,6 +10,8 @@ interface StatsProps {
 
 const STATUS_LABELS: Record<string, string> = {
   pending: "Pendiente",
+  pending_supervisor: "Pendiente supervisor",
+  pending_admin: "Pendiente administrador",
   in_progress: "En progreso",
   completed: "Finalizado",
   approved: "Aprobado",

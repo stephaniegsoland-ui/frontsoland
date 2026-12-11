@@ -5,6 +5,81 @@ import { hasModuleAccess, type ModulePermission } from "@/lib/permissions";
 export interface DashboardModuleData {
   modules: Array<{ name: string; count: number }>;
   errors: string[];
+  pendingApprovals: number;
+  efficiencyKpis: EfficiencyKpis | null;
+}
+
+export interface EfficiencyKpis {
+  open_tasks: number;
+  overdue_tasks: number;
+  escalated_tasks: number;
+  low_stock_items: number;
+  out_of_stock_items: number;
+  available_vehicles: number;
+  total_vehicles: number;
+  pending_approvals: number;
+  average_approval_hours_30d: number | null;
+}
+
+async function fetchPendingApprovals(
+  userLevel: number,
+  token: string,
+): Promise<{ count: number } | { error: string }> {
+  if (userLevel > 2) return { count: 0 };
+  try {
+    const response = await fetch(getApiUrl("/api/procura/"), {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!response.ok) return { error: `HTTP ${response.status}` };
+    const data: unknown = await response.json();
+    if (!Array.isArray(data)) return { error: "respuesta no válida" };
+    const actionableStatus = userLevel === 2 ? "pending_supervisor" : "pending_admin";
+    return {
+      count: data.filter((entry) => {
+        if (!entry || typeof entry !== "object" || !("status" in entry)) return false;
+        const status = String(entry.status).toLowerCase();
+        return status === actionableStatus || (actionableStatus === "pending_supervisor" && status === "pending");
+      }).length,
+    };
+  } catch {
+    return { error: "fallo de conexión" };
+  }
+}
+
+async function fetchEfficiencyKpis(token: string): Promise<
+  { kpis: EfficiencyKpis } | { error: string }
+> {
+  try {
+    const response = await fetch(getApiUrl("/api/operations/kpis"), {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: "no-store",
+    });
+    if (!response.ok) return { error: `HTTP ${response.status}` };
+    const data: unknown = await response.json();
+    if (!isEfficiencyKpis(data)) {
+      return { error: "respuesta no válida" };
+    }
+    return { kpis: data };
+  } catch {
+    return { error: "fallo de conexión" };
+  }
+}
+
+function isEfficiencyKpis(value: unknown): value is EfficiencyKpis {
+  if (!value || typeof value !== "object") return false;
+  return (
+    "open_tasks" in value && typeof value.open_tasks === "number"
+    && "overdue_tasks" in value && typeof value.overdue_tasks === "number"
+    && "escalated_tasks" in value && typeof value.escalated_tasks === "number"
+    && "low_stock_items" in value && typeof value.low_stock_items === "number"
+    && "out_of_stock_items" in value && typeof value.out_of_stock_items === "number"
+    && "available_vehicles" in value && typeof value.available_vehicles === "number"
+    && "total_vehicles" in value && typeof value.total_vehicles === "number"
+    && "pending_approvals" in value && typeof value.pending_approvals === "number"
+    && "average_approval_hours_30d" in value
+    && (value.average_approval_hours_30d === null || typeof value.average_approval_hours_30d === "number")
+  );
 }
 
 const moduleSources: Array<{
@@ -63,7 +138,12 @@ export async function fetchDashboardModuleData(
 ): Promise<DashboardModuleData> {
   const token = (await cookies()).get("access_token")?.value;
   if (!token || userLevel === undefined) {
-    return { modules: [], errors: ["No se pudo validar la sesión para consultar los módulos."] };
+    return {
+      modules: [],
+      errors: ["No se pudo validar la sesión para consultar los módulos."],
+      pendingApprovals: 0,
+      efficiencyKpis: null,
+    };
   }
 
   const accessibleModules = moduleSources.filter(({ permission, requiresSupervisor }) =>
@@ -81,8 +161,18 @@ export async function fetchDashboardModuleData(
     return { result: { name: module.name, count: data.count } };
   }));
 
+  const [approvalResult, kpiResult] = await Promise.all([
+    fetchPendingApprovals(userLevel, token),
+    fetchEfficiencyKpis(token),
+  ]);
   return {
     modules: results.flatMap(({ result }) => result ? [result] : []),
-    errors: results.flatMap(({ error }) => error ? [error] : []),
+    errors: [
+      ...results.flatMap(({ error }) => error ? [error] : []),
+      ...("error" in approvalResult ? [`Aprobaciones de procura (${approvalResult.error})`] : []),
+      ...("error" in kpiResult ? [`Indicadores operativos (${kpiResult.error})`] : []),
+    ],
+    pendingApprovals: "count" in approvalResult ? approvalResult.count : 0,
+    efficiencyKpis: "kpis" in kpiResult ? kpiResult.kpis : null,
   };
 }

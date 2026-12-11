@@ -1,14 +1,16 @@
 import { fetchFleetData, fetchLatestVehicleTelemetry, fetchVehicleInspectionHistory } from "@/actions/vehiculos";
 import { fetchPersonalData } from "@/actions/personal";
 import { getApiUrl } from "@/lib/backend-url";
+import { getCurrentUser } from "@/actions/auth";
 import { VehicleMonitorClient } from './VehicleMonitorClient';
 
 export default async function VehicleMonitorPage() {
-  const [data, personalData, inspectionData, telemetryData] = await Promise.all([
+  const [data, personalData, inspectionData, telemetryData, currentUser] = await Promise.all([
     fetchFleetData(),
     fetchPersonalData(),
     fetchVehicleInspectionHistory(),
     fetchLatestVehicleTelemetry(),
+    getCurrentUser(),
   ]);
   const vehicles = Array.isArray(data.vehicles) ? data.vehicles : [];
   const users = Array.isArray(personalData) ? personalData : [];
@@ -52,6 +54,7 @@ export default async function VehicleMonitorPage() {
       photoError={"error" in inspectionData ? inspectionData.error : undefined}
       telemetry={telemetry}
       telemetryError={"error" in telemetryData ? telemetryData.error : undefined}
+      canManageMaintenance={Boolean(currentUser && (currentUser.is_superuser || currentUser.level <= 2))}
     />
   );
 }

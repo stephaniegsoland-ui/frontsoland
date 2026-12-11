@@ -13,7 +13,9 @@ export type ModulePermission =
   | "ambiente"
   | "calidad"
   | "cad"
-  | "configuracion";
+  | "configuracion"
+  | "agenda"
+  | "tareas";
 
 export const MODULE_OPTIONS: { key: ModulePermission; label: string }[] = [
   { key: "vehiculos", label: "Vehículos" },
@@ -31,6 +33,8 @@ export const MODULE_OPTIONS: { key: ModulePermission; label: string }[] = [
   { key: "calidad", label: "Calidad" },
   { key: "cad", label: "CAD" },
   { key: "configuracion", label: "Configuración" },
+  { key: "agenda", label: "Agenda" },
+  { key: "tareas", label: "Tareas" },
 ];
 
 const PATH_PERMISSIONS: [string, ModulePermission][] = [
@@ -51,6 +55,8 @@ const PATH_PERMISSIONS: [string, ModulePermission][] = [
   ["/dashboard/administracion/tiempo", "tiempo"],
   ["/dashboard/reportes", "reportes"],
   ["/dashboard/chat", "chat"],
+  ["/dashboard/agenda", "agenda"],
+  ["/dashboard/tareas", "tareas"],
   ["/dashboard/administracion/companies", "administracion"],
   ["/dashboard/administracion/pendientes", "administracion"],
   ["/dashboard/administracion/peaje", "administracion"],

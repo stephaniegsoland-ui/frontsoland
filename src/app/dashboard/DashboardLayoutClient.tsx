@@ -25,6 +25,8 @@ import {
   Car,
   MapPin,
   ClipboardCheck,
+  ClipboardList,
+  CalendarDays,
   Clock,
   FileText,
   Brain,
@@ -171,17 +173,33 @@ function NotificationHeader({ username, showDashboardGreeting }: { username: str
                     <Text fontSize="xs" color="gray.500">
                       {new Date(item.createdAt).toLocaleString("es-PE")}
                     </Text>
-                    {!item.read && (
-                      <Button
-                        size="xs"
-                        variant="ghost"
-                        color="gray.400"
-                        onClick={() => void markNotificationAsRead(item.id)}
-                      >
-                        <Check size={13} />
-                        Leída
-                      </Button>
-                    )}
+                    <HStack gap={1}>
+                      {item.actionUrl && (
+                        <Link
+                          as={NextLink}
+                          href={item.actionUrl}
+                          color="yellow.300"
+                          fontSize="xs"
+                          onClick={() => {
+                            void markNotificationAsRead(item.id);
+                            setMenuOpen(false);
+                          }}
+                        >
+                          Abrir
+                        </Link>
+                      )}
+                      {!item.read && (
+                        <Button
+                          size="xs"
+                          variant="ghost"
+                          color="gray.400"
+                          onClick={() => void markNotificationAsRead(item.id)}
+                        >
+                          <Check size={13} />
+                          Leída
+                        </Button>
+                      )}
+                    </HStack>
                   </Flex>
                 </Box>
               </Flex>
@@ -201,6 +219,8 @@ const menuSections: MenuSection[] = [
       { name: "Hoja de tiempo usuarios", path: "/dashboard/tiempo", icon: Clock },
       { name: "Stock", path: "/dashboard/stock", icon: Package },
       { name: "Procura", path: "/dashboard/procura", icon: ShoppingCart },
+      { name: "Tareas", path: "/dashboard/tareas", icon: ClipboardList },
+      { name: "Agenda", path: "/dashboard/agenda", icon: CalendarDays },
     ],
   },
   {
@@ -513,7 +533,7 @@ export function DashboardLayoutClient({
   };
 
   const sidebarContent = (
-    <Box bg="var(--soland-surface-0a0a0a)" h="100%" display="flex" flexDirection="column">
+    <Box className="soland-sidebar-content" bg="var(--soland-surface-0a0a0a)" h="100%" display="flex" flexDirection="column">
       <Box p={4} borderBottom="1px solid" borderColor="whiteAlpha.100">
         <SolandLogo />
       </Box>

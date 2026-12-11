@@ -13,9 +13,9 @@ import {
   VStack,
   Badge,
 } from "@chakra-ui/react";
-import { Plus } from "lucide-react";
 import { createProcuraAction, updateProcuraStatusAction } from "@/actions/procura";
 import { ProcuraStats } from "./ProcuraStats";
+import { SupplierWorkflowPanel } from "./SupplierWorkflowPanel";
 
 interface ProcuraItem {
   id: string;
@@ -37,11 +37,40 @@ interface StockItem {
   quantity: number;
 }
 
+interface SupplierCompany {
+  id: string;
+  name: string;
+  status?: string;
+}
+
+interface SupplierQuote {
+  id: string;
+  procura_id: string;
+  supplier_company_id: string;
+  reference?: string | null;
+  amount: number;
+  currency: string;
+  delivery_days?: number | null;
+  valid_until?: string | null;
+  notes?: string | null;
+}
+
+interface PurchaseOrder {
+  id: string;
+  procura_id: string;
+  quote_id: string;
+  status: "draft" | "approved" | "cancelled";
+}
+
 interface ProcuraClientProps {
   procuras?: ProcuraItem[];
   stockItems?: StockItem[];
   error?: string;
   currentUser?: UserRead | null;
+  supplierCompanies?: SupplierCompany[];
+  supplierQuotes?: SupplierQuote[];
+  purchaseOrders?: PurchaseOrder[];
+  supplierError?: string;
 }
 
 type Notification = {
@@ -49,37 +78,50 @@ type Notification = {
   message: string;
 };
 
-export function ProcuraClient({ procuras = [], stockItems = [], error, currentUser }: ProcuraClientProps) {
-  const [createState, createAction, createPending] = useActionState(createProcuraAction, null);
-  const [statusState, statusAction, statusPending] = useActionState(updateProcuraStatusAction, null);
+export function ProcuraClient({
+  procuras = [],
+  stockItems = [],
+  error,
+  currentUser,
+  supplierCompanies = [],
+  supplierQuotes = [],
+  purchaseOrders = [],
+  supplierError,
+}: ProcuraClientProps) {
   const [notification, setNotification] = React.useState<Notification | null>(null);
   const [form, setForm] = React.useState({ usage: "", notes: "" });
   const [items, setItems] = React.useState<{ name: string; qty: number }[]>([{ name: "", qty: 1 }]);
   const [query, setQuery] = React.useState("");
   const [page, setPage] = React.useState(0);
   const pageSize = 8;
-
-  React.useEffect(() => {
-    if (createState?.success) {
-      setNotification({ type: "success", message: "Solicitud creada con éxito." });
-      setForm({ usage: "", notes: "" });
-      setItems([{ name: "", qty: 1 }]);
-    }
-
-    if (createState?.error) {
-      setNotification({ type: "error", message: createState.error });
-    }
-  }, [createState]);
-
-  React.useEffect(() => {
-    if (statusState?.success) {
-      setNotification({ type: "success", message: "Estado de la solicitud actualizado." });
-    }
-
-    if (statusState?.error) {
-      setNotification({ type: "error", message: statusState.error });
-    }
-  }, [statusState]);
+  const [createState, createAction, createPending] = useActionState(
+    async (previousState: Awaited<ReturnType<typeof createProcuraAction>> | null, formData: FormData) => {
+      const result = await createProcuraAction(previousState, formData);
+      if (result?.success) {
+        setNotification({ type: "success", message: "Solicitud creada con éxito." });
+        setForm({ usage: "", notes: "" });
+        setItems([{ name: "", qty: 1 }]);
+      } else if (result?.error) {
+        setNotification({ type: "error", message: result.error });
+      }
+      return result;
+    },
+    null,
+  );
+  const [statusState, statusAction, statusPending] = useActionState(
+    async (previousState: Awaited<ReturnType<typeof updateProcuraStatusAction>> | null, formData: FormData) => {
+      const result = await updateProcuraStatusAction(previousState, formData);
+      setNotification(
+        result?.success
+          ? { type: "success", message: "Estado de la solicitud actualizado." }
+          : result?.error
+            ? { type: "error", message: result.error }
+            : null,
+      );
+      return result;
+    },
+    null,
+  );
 
   function updateForm<K extends keyof typeof form>(key: K, value: string) {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -103,16 +145,20 @@ export function ProcuraClient({ procuras = [], stockItems = [], error, currentUs
 
   function normalizeStatus(status: string | undefined) {
     const value = (status || "").toLowerCase();
-    if (/pending|pendiente/.test(value)) return "pending";
-    if (/progress|progreso|aprobada|approved/.test(value)) return "in_progress";
+    if (value === "pending_admin") return "pending_admin";
+    if (/pending|pendiente/.test(value)) return "pending_supervisor";
+    if (/approved|aprobado/.test(value)) return "approved";
+    if (/progress|progreso/.test(value)) return "in_progress";
     if (/completed|terminado|done/.test(value)) return "completed";
-    return value || "pending";
+    return value || "pending_supervisor";
   }
 
   function getStatusLabel(status: string | undefined) {
     switch (normalizeStatus(status)) {
-      case "pending":
-        return "Pendiente";
+      case "pending_supervisor":
+        return "Pendiente de supervisor";
+      case "pending_admin":
+        return "Pendiente de administrador";
       case "in_progress":
         return "En progreso";
       case "completed":
@@ -128,7 +174,8 @@ export function ProcuraClient({ procuras = [], stockItems = [], error, currentUs
 
   function getBadgeColor(status: string | undefined) {
     switch (normalizeStatus(status)) {
-      case "pending":
+      case "pending_supervisor":
+      case "pending_admin":
         return "yellow";
       case "in_progress":
         return "blue";
@@ -140,6 +187,18 @@ export function ProcuraClient({ procuras = [], stockItems = [], error, currentUs
       default:
         return "gray";
     }
+  }
+
+  function getAvailableTransitions(status: string | undefined) {
+    const normalized = normalizeStatus(status);
+    const isAdmin = Boolean(currentUser?.is_superuser || currentUser?.level === 1);
+    const isSupervisor = Boolean(currentUser?.level === 2 && !currentUser.is_superuser);
+    if (isSupervisor && normalized === "pending_supervisor") return ["pending_admin", "rejected"];
+    if (isAdmin && normalized === "pending_admin") return ["approved", "rejected"];
+    if (isAdmin && normalized === "approved") return ["in_progress", "rejected"];
+    if (isAdmin && normalized === "in_progress") return ["completed", "rejected"];
+    if (isAdmin && normalized === "pending_supervisor") return ["rejected"];
+    return [];
   }
 
   function validateBeforeSubmit() {
@@ -165,8 +224,6 @@ export function ProcuraClient({ procuras = [], stockItems = [], error, currentUs
     (sum, procura) => sum + (procura.items?.reduce((itemSum, item) => itemSum + (item.quantity || 0), 0) ?? 0),
     0,
   );
-
-  const isAdminOrSupervisor = currentUser?.is_superuser || (currentUser?.level != null && currentUser.level <= 2);
 
   return (
     <Box p={6} bg="var(--soland-surface-08080a)" minH="100vh" color="var(--soland-text-primary)">
@@ -344,38 +401,49 @@ export function ProcuraClient({ procuras = [], stockItems = [], error, currentUs
                       {procura.notes ? (
                         <Text color="gray.400" fontSize="sm">Notas: {procura.notes}</Text>
                       ) : null}
-                      {isAdminOrSupervisor ? (
+                      {getAvailableTransitions(procura.status).length > 0 ? (
                         <Box mt={3} p={3} bg="var(--soland-surface-121212)" borderRadius="2xl">
-                          <Text color="gray.300" fontSize="sm" mb={2}>Actualizar estado</Text>
+                          <Text color="gray.300" fontSize="sm" mb={2}>Siguiente paso de aprobación</Text>
                           <form action={statusAction}>
                             <input type="hidden" name="request_id" value={procura.id} />
                             <Grid templateColumns={{ base: "1fr", md: "1fr 1fr" }} gap={3}>
-                              <Input
+                              <select
                                 name="status"
-                                placeholder="Estado"
-                                bg="var(--soland-surface-black)"
-                                list={`procura-statuses-${procura.id}`}
-                              />
+                                required
+                                defaultValue=""
+                                style={{ background: "var(--soland-surface-black)", color: "var(--soland-text-primary)", padding: "8px", borderRadius: "6px" }}
+                              >
+                                <option value="" disabled>Selecciona una acción</option>
+                                {getAvailableTransitions(procura.status).map((nextStatus) => (
+                                  <option key={nextStatus} value={nextStatus}>
+                                    {getStatusLabel(nextStatus)}
+                                  </option>
+                                ))}
+                              </select>
                               <Input
                                 name="notes"
                                 placeholder="Notas (opcional)"
                                 bg="var(--soland-surface-black)"
                               />
                             </Grid>
-                            <datalist id={`procura-statuses-${procura.id}`}>
-                              <option value="pending" />
-                              <option value="in_progress" />
-                              <option value="completed" />
-                              <option value="approved" />
-                              <option value="rejected" />
-                            </datalist>
                             <Button mt={3} size="sm" type="submit" loading={statusPending}>
-                              Guardar estado
+                              Confirmar decisión
                             </Button>
                           </form>
                         </Box>
                       ) : null}
                       </Flex>
+                      {currentUser && (currentUser.is_superuser || currentUser.level <= 2) && (
+                        <SupplierWorkflowPanel
+                          procuraId={procura.id}
+                          status={normalizeStatus(procura.status)}
+                          companies={supplierCompanies}
+                          quotes={supplierQuotes.filter((quote) => quote.procura_id === procura.id)}
+                          orders={purchaseOrders.filter((order) => order.procura_id === procura.id)}
+                          isAdmin={Boolean(currentUser.is_superuser || currentUser.level === 1)}
+                          error={supplierError}
+                        />
+                      )}
                       <Text color="gray.400" fontSize="sm" mt={1}>
                         {procura.requested_at ? new Date(procura.requested_at).toLocaleDateString("es-PE") : "-"}
                       </Text>

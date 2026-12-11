@@ -116,6 +116,7 @@ export interface UserPreferences {
   language: "es-VE" | "es-PE";
   density: "comfortable" | "compact";
   text_size: "normal" | "large";
+  seasonal_theme: "classic" | "christmas" | "halloween" | "ocean" | "spring";
   reduce_motion: boolean;
 }
 

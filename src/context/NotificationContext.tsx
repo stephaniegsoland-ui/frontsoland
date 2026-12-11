@@ -3,6 +3,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Box, Text } from "@chakra-ui/react";
 import { getUserPreferences } from "@/actions/auth";
+import { applyUiAccessibilityPreferences } from "@/components/ui/color-mode";
 
 export type NotificationType = "success" | "error" | "info";
 
@@ -13,6 +14,7 @@ export interface NotificationItem {
   type: NotificationType;
   read: boolean;
   createdAt: string;
+  actionUrl?: string;
 }
 
 interface NotificationContextValue {
@@ -49,7 +51,19 @@ function parseNotificationPayload(payload: unknown): NotificationItem | null {
   const type = rawType === "success" || rawType === "error" ? rawType : "info";
   const read = Boolean(record.read);
   const createdAt = String(record.created_at ?? record.createdAt ?? new Date().toISOString());
-  return { id, title, message, type, read, createdAt };
+  const rawPayload = typeof record.payload === "string" ? record.payload : "";
+  const actionUrl = rawPayload.startsWith("task|")
+    || rawPayload.startsWith("task-overdue|")
+    || rawPayload.startsWith("task-reminder|")
+    ? "/dashboard/tareas"
+    : rawPayload.startsWith("purchase-order|")
+      ? "/dashboard/procura"
+      : rawPayload.startsWith("calendar-meeting|")
+        ? "/dashboard/agenda"
+      : rawPayload.startsWith("doc-expiry|")
+        ? "/dashboard/documentos"
+        : undefined;
+  return { id, title, message, type, read, createdAt, actionUrl };
 }
 
 export function NotificationProvider({ children }: { children: React.ReactNode }) {
@@ -131,6 +145,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
   }, [triggerIncomingAlert]);
 
   const addServerNotification = useCallback((payload: unknown) => {
+    if (payload && typeof payload === "object" && (payload as Record<string, unknown>).event === "chat") return;
     const notification = parseNotificationPayload(payload);
     if (!notification) return;
     setNotifications((prev) => [notification, ...prev]);
@@ -258,6 +273,7 @@ export function NotificationProvider({ children }: { children: React.ReactNode }
         notificationsEnabledRef.current = result.data.notifications_enabled;
         browserNotificationsEnabledRef.current = result.data.browser_notifications;
         window.localStorage.setItem("soland-ui-preferences", JSON.stringify(result.data));
+        applyUiAccessibilityPreferences(result.data);
       } else {
         syncSavedPreferences();
       }

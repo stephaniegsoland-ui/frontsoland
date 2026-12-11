@@ -289,3 +289,985 @@ html[data-reduce-motion="true"] *::after {
 	animation-iteration-count: 1 !important;
 	transition-duration: 0.01ms !important;
 }
+
+html[data-seasonal-theme="christmas"] body::before,
+html[data-seasonal-theme="halloween"] body::before,
+html[data-seasonal-theme="ocean"] body::before,
+html[data-seasonal-theme="spring"] body::before {
+	position: fixed;
+	z-index: 9999;
+	top: 0;
+	right: 0;
+	left: 0;
+	height: 6px;
+	pointer-events: none;
+	content: "";
+}
+
+html[data-seasonal-theme="christmas"] {
+	--soland-seasonal-secondary: #dc2626;
+	--soland-surface-08080a: #07120b;
+	--soland-surface-0a0a0a: #09160e;
+	--soland-surface-0b0b0b: #0c1b11;
+	--soland-surface-0f1012: #0e1d13;
+	--soland-surface-111515: #102216;
+	--soland-surface-151719: #14291b;
+	--soland-surface-18181b: #192f20;
+	--soland-surface-090b0b: #0b1a10;
+	--soland-card-surface: rgba(16, 44, 27, 0.72);
+	--soland-border-subtle: rgba(74, 222, 128, 0.18);
+	--soland-seasonal-panel: rgba(9, 24, 14, 0.9);
+	--soland-seasonal-panel-strong: rgba(17, 42, 26, 0.94);
+	--soland-seasonal-glow: rgba(34, 197, 94, 0.13);
+	--soland-seasonal-decor: linear-gradient(90deg, #b91c1c, #22c55e, #facc15, #22c55e, #b91c1c);
+	--soland-ai-page-background: radial-gradient(circle at top left, rgba(34, 197, 94, 0.16), transparent 30%), radial-gradient(circle at bottom right, rgba(220, 38, 38, 0.12), transparent 30%), #07120b;
+	--soland-ai-surface-gradient: linear-gradient(180deg, rgba(16, 34, 22, 0.97), rgba(8, 20, 12, 0.96));
+	--soland-ai-module-surface: rgba(19, 42, 27, 0.9);
+	--soland-chart-grid: #23432d;
+}
+
+html[data-seasonal-theme="halloween"] {
+	--soland-seasonal-secondary: #a855f7;
+	--soland-surface-08080a: #100b18;
+	--soland-surface-0a0a0a: #150e20;
+	--soland-surface-0b0b0b: #1b1128;
+	--soland-surface-0f1012: #1d1528;
+	--soland-surface-111515: #21172e;
+	--soland-surface-151719: #2a1c38;
+	--soland-surface-18181b: #322142;
+	--soland-surface-090b0b: #170f22;
+	--soland-card-surface: rgba(39, 24, 52, 0.76);
+	--soland-border-subtle: rgba(192, 132, 252, 0.2);
+	--soland-seasonal-panel: rgba(22, 14, 32, 0.92);
+	--soland-seasonal-panel-strong: rgba(43, 26, 57, 0.94);
+	--soland-seasonal-glow: rgba(168, 85, 247, 0.14);
+	--soland-seasonal-decor: linear-gradient(90deg, #7e22ce, #f97316, #a855f7, #f97316, #7e22ce);
+	--soland-ai-page-background: radial-gradient(circle at top left, rgba(249, 115, 22, 0.15), transparent 30%), radial-gradient(circle at bottom right, rgba(168, 85, 247, 0.17), transparent 32%), #100b18;
+	--soland-ai-surface-gradient: linear-gradient(180deg, rgba(33, 23, 46, 0.97), rgba(16, 11, 24, 0.96));
+	--soland-ai-module-surface: rgba(42, 28, 56, 0.9);
+	--soland-chart-grid: #493253;
+}
+
+html[data-seasonal-theme="ocean"] {
+	--soland-seasonal-secondary: #0ea5e9;
+	--soland-surface-08080a: #07131d;
+	--soland-surface-0a0a0a: #091925;
+	--soland-surface-0b0b0b: #0b2030;
+	--soland-surface-0f1012: #0e2433;
+	--soland-surface-111515: #102a3b;
+	--soland-surface-151719: #143347;
+	--soland-surface-18181b: #193d52;
+	--soland-surface-090b0b: #0b1d2a;
+	--soland-card-surface: rgba(12, 44, 63, 0.76);
+	--soland-border-subtle: rgba(56, 189, 248, 0.2);
+	--soland-seasonal-panel: rgba(7, 25, 38, 0.92);
+	--soland-seasonal-panel-strong: rgba(17, 47, 66, 0.94);
+	--soland-seasonal-glow: rgba(56, 189, 248, 0.15);
+	--soland-seasonal-decor: linear-gradient(90deg, #0e7490, #38bdf8, #1d4ed8, #38bdf8, #0e7490);
+	--soland-ai-page-background: radial-gradient(circle at top left, rgba(56, 189, 248, 0.17), transparent 30%), radial-gradient(circle at bottom right, rgba(29, 78, 216, 0.16), transparent 32%), #07131d;
+	--soland-ai-surface-gradient: linear-gradient(180deg, rgba(16, 42, 59, 0.97), rgba(7, 19, 29, 0.96));
+	--soland-ai-module-surface: rgba(20, 51, 71, 0.9);
+	--soland-chart-grid: #24485b;
+}
+
+html[data-seasonal-theme="spring"] {
+	--soland-seasonal-secondary: #fb7185;
+	--soland-surface-08080a: #0a160e;
+	--soland-surface-0a0a0a: #0d1b11;
+	--soland-surface-0b0b0b: #112217;
+	--soland-surface-0f1012: #14251a;
+	--soland-surface-111515: #182b1e;
+	--soland-surface-151719: #1d3424;
+	--soland-surface-18181b: #243d2b;
+	--soland-surface-090b0b: #102016;
+	--soland-card-surface: rgba(25, 54, 35, 0.76);
+	--soland-border-subtle: rgba(74, 222, 128, 0.2);
+	--soland-seasonal-panel: rgba(12, 27, 17, 0.92);
+	--soland-seasonal-panel-strong: rgba(29, 52, 36, 0.94);
+	--soland-seasonal-glow: rgba(74, 222, 128, 0.14);
+	--soland-seasonal-decor: linear-gradient(90deg, #22c55e, #fb7185, #facc15, #4ade80, #22c55e);
+	--soland-ai-page-background: radial-gradient(circle at top left, rgba(74, 222, 128, 0.17), transparent 30%), radial-gradient(circle at bottom right, rgba(251, 113, 133, 0.12), transparent 32%), #0a160e;
+	--soland-ai-surface-gradient: linear-gradient(180deg, rgba(24, 43, 30, 0.97), rgba(10, 22, 14, 0.96));
+	--soland-ai-module-surface: rgba(29, 52, 36, 0.9);
+	--soland-chart-grid: #34543d;
+}
+
+html.light[data-seasonal-theme="christmas"] {
+	--soland-surface-08080a: #f0faf2;
+	--soland-surface-0a0a0a: #eaf6ed;
+	--soland-surface-0b0b0b: #e3f2e7;
+	--soland-surface-0f1012: #f6fbf7;
+	--soland-surface-111515: #eaf6ed;
+	--soland-surface-151719: #e2f1e5;
+	--soland-surface-18181b: #d9ecde;
+	--soland-surface-090b0b: #f1f8f2;
+	--soland-card-surface: rgba(240, 253, 244, 0.9);
+	--soland-border-subtle: rgba(21, 128, 61, 0.18);
+	--soland-seasonal-panel: rgba(240, 253, 244, 0.94);
+	--soland-seasonal-panel-strong: rgba(220, 252, 231, 0.96);
+	--soland-seasonal-glow: rgba(34, 197, 94, 0.12);
+	--soland-ai-page-background: radial-gradient(circle at top left, rgba(34, 197, 94, 0.12), transparent 30%), radial-gradient(circle at bottom right, rgba(220, 38, 38, 0.08), transparent 30%), #f0faf2;
+	--soland-ai-module-surface: #eaf6ed;
+	--soland-chart-grid: #c7ddcd;
+}
+
+html.light[data-seasonal-theme="halloween"] {
+	--soland-surface-08080a: #fff8f1;
+	--soland-surface-0a0a0a: #fff4e9;
+	--soland-surface-0b0b0b: #ffeddc;
+	--soland-surface-0f1012: #fffaf5;
+	--soland-surface-111515: #fff3e7;
+	--soland-surface-151719: #f9eaf4;
+	--soland-surface-18181b: #f4e3f1;
+	--soland-surface-090b0b: #fff8f1;
+	--soland-card-surface: rgba(255, 247, 237, 0.9);
+	--soland-border-subtle: rgba(126, 34, 206, 0.18);
+	--soland-seasonal-panel: rgba(255, 248, 241, 0.94);
+	--soland-seasonal-panel-strong: rgba(249, 234, 244, 0.96);
+	--soland-seasonal-glow: rgba(249, 115, 22, 0.12);
+	--soland-ai-page-background: radial-gradient(circle at top left, rgba(249, 115, 22, 0.1), transparent 30%), radial-gradient(circle at bottom right, rgba(168, 85, 247, 0.1), transparent 32%), #fff8f1;
+	--soland-ai-module-surface: #fff3e7;
+	--soland-chart-grid: #e5d1e8;
+}
+
+html.light[data-seasonal-theme="ocean"] {
+	--soland-surface-08080a: #f0f9ff;
+	--soland-surface-0a0a0a: #e8f6fc;
+	--soland-surface-0b0b0b: #e0f2fe;
+	--soland-surface-0f1012: #f5fbff;
+	--soland-surface-111515: #e8f6fc;
+	--soland-surface-151719: #dff2fb;
+	--soland-surface-18181b: #d5edf8;
+	--soland-surface-090b0b: #f0f9ff;
+	--soland-card-surface: rgba(240, 249, 255, 0.9);
+	--soland-border-subtle: rgba(2, 132, 199, 0.18);
+	--soland-seasonal-panel: rgba(240, 249, 255, 0.94);
+	--soland-seasonal-panel-strong: rgba(224, 242, 254, 0.96);
+	--soland-seasonal-glow: rgba(56, 189, 248, 0.13);
+	--soland-ai-page-background: radial-gradient(circle at top left, rgba(56, 189, 248, 0.13), transparent 30%), radial-gradient(circle at bottom right, rgba(29, 78, 216, 0.08), transparent 32%), #f0f9ff;
+	--soland-ai-module-surface: #e8f6fc;
+	--soland-chart-grid: #c8e1ee;
+}
+
+html.light[data-seasonal-theme="spring"] {
+	--soland-surface-08080a: #f2fbf1;
+	--soland-surface-0a0a0a: #eaf7e9;
+	--soland-surface-0b0b0b: #e2f3df;
+	--soland-surface-0f1012: #f8fcf6;
+	--soland-surface-111515: #eaf7e9;
+	--soland-surface-151719: #e2f2df;
+	--soland-surface-18181b: #d8edd5;
+	--soland-surface-090b0b: #f2fbf1;
+	--soland-card-surface: rgba(240, 253, 244, 0.9);
+	--soland-border-subtle: rgba(22, 163, 74, 0.18);
+	--soland-seasonal-panel: rgba(242, 251, 241, 0.94);
+	--soland-seasonal-panel-strong: rgba(226, 243, 223, 0.96);
+	--soland-seasonal-glow: rgba(74, 222, 128, 0.13);
+	--soland-ai-page-background: radial-gradient(circle at top left, rgba(74, 222, 128, 0.13), transparent 30%), radial-gradient(circle at bottom right, rgba(251, 113, 133, 0.08), transparent 32%), #f2fbf1;
+	--soland-ai-module-surface: #eaf7e9;
+	--soland-chart-grid: #cfe3cb;
+}
+
+html[data-seasonal-theme="christmas"] body::before {
+	background:
+		radial-gradient(circle at 12px 50%, #fde68a 0 2px, transparent 3px) 0 0 / 40px 6px repeat-x,
+		var(--soland-seasonal-decor);
+	box-shadow: 0 2px 14px var(--soland-seasonal-glow);
+}
+
+html[data-seasonal-theme="halloween"] body::before {
+	background: repeating-linear-gradient(90deg, #7e22ce 0 18px, #f97316 18px 34px, #1f1633 34px 40px);
+	box-shadow: 0 2px 14px var(--soland-seasonal-glow);
+}
+
+html[data-seasonal-theme="ocean"] body::before {
+	background: linear-gradient(90deg, #0e7490, #38bdf8 35%, #1d4ed8 70%, #0e7490);
+	box-shadow: 0 2px 14px var(--soland-seasonal-glow);
+}
+
+html[data-seasonal-theme="spring"] body::before {
+	background:
+		radial-gradient(circle at 10px 50%, #fb7185 0 2px, transparent 3px) 0 0 / 32px 6px repeat-x,
+		radial-gradient(circle at 24px 50%, #facc15 0 2px, transparent 3px) 0 0 / 32px 6px repeat-x,
+		var(--soland-seasonal-decor);
+	box-shadow: 0 2px 14px var(--soland-seasonal-glow);
+}
+
+.soland-sidebar-content {
+	background-image: linear-gradient(180deg, var(--soland-seasonal-glow, transparent), transparent 38%);
+}
+
+.seasonal-theme-preview {
+	position: relative;
+	overflow: hidden;
+	padding: 16px;
+	border: 1px solid var(--soland-border-subtle);
+	border-radius: 12px;
+	background:
+		radial-gradient(circle at 100% 0, var(--soland-seasonal-glow, transparent), transparent 36%),
+		var(--soland-seasonal-panel, var(--soland-surface-0f1012));
+}
+
+.seasonal-theme-preview::before {
+	position: absolute;
+	top: 0;
+	right: 0;
+	left: 0;
+	height: 4px;
+	background: var(--soland-seasonal-decor, linear-gradient(90deg, #facc15, #52525b));
+	content: "";
+}
+
+.seasonal-theme-preview__icon {
+	display: grid;
+	width: 42px;
+	height: 42px;
+	flex: 0 0 auto;
+	place-items: center;
+	border: 1px solid var(--soland-border-subtle);
+	border-radius: 12px;
+	background: var(--soland-seasonal-glow, rgba(250, 204, 21, 0.12));
+	color: var(--soland-accent-text);
+}
+
+.seasonal-theme-preview__surface {
+	min-height: 116px;
+	padding: 14px;
+	border: 1px solid var(--soland-border-subtle);
+	border-radius: 10px;
+	background: var(--soland-seasonal-panel-strong, var(--soland-surface-111515));
+}
+
+.seasonal-theme-preview__button {
+	border: 0;
+	border-radius: 8px;
+	padding: 8px 12px;
+	background: var(--soland-accent-text);
+	color: #07110b;
+	font: inherit;
+	font-size: 0.82rem;
+	font-weight: 700;
+	opacity: 1;
+	cursor: default;
+}
+
+.seasonal-theme-preview__chart {
+	display: flex;
+	height: 50px;
+	align-items: end;
+	gap: 6px;
+	padding-top: 6px;
+}
+
+.seasonal-theme-preview__chart span {
+	width: 14%;
+	border-radius: 4px 4px 0 0;
+	background: var(--soland-accent-text);
+	opacity: 0.78;
+}
+
+.seasonal-theme-preview__chart span:nth-child(even) {
+	background: var(--soland-seasonal-secondary, var(--soland-accent-text));
+	opacity: 0.56;
+}
+
+html.light input:focus,
+html.light textarea:focus,
+html.light select:focus {
+	border-color: var(--soland-accent-text);
+	box-shadow: 0 0 0 1px var(--soland-accent-text);
+}
+
+.internal-chat {
+	width: 100%;
+	min-width: 0;
+}
+
+.internal-chat__shell {
+	min-width: 0;
+}
+
+.internal-chat__contacts {
+	display: flex;
+	min-height: 0;
+	flex-direction: column;
+}
+
+.internal-chat__search {
+	height: 40px;
+	border: 1px solid var(--soland-border-subtle);
+	border-radius: 999px;
+	background: var(--soland-surface-08080a);
+	color: var(--soland-text-muted);
+}
+
+.internal-chat__conversation-filters {
+	overflow-x: auto;
+	padding-bottom: 3px;
+}
+
+.internal-chat__conversation-filters button {
+	flex-shrink: 0;
+}
+
+.internal-chat__contact-list {
+	flex: 1;
+	min-height: 0;
+	overflow-y: auto;
+	padding: 0 8px 8px;
+}
+
+.internal-chat__contact {
+	display: flex;
+	width: 100%;
+	min-height: 68px;
+	justify-content: flex-start;
+	gap: 12px;
+	padding: 9px 10px;
+	border-radius: 9px;
+	color: var(--soland-text-primary);
+	text-align: left;
+}
+
+.internal-chat__contact:hover,
+.internal-chat__contact.is-active {
+	background: var(--soland-surface-18181b);
+}
+
+.internal-chat__contact.is-active {
+	box-shadow: inset 3px 0 var(--soland-accent-text);
+}
+
+.internal-chat__contact-copy {
+	flex: 1;
+	min-width: 0;
+	text-align: left;
+}
+
+.internal-chat__contact-time {
+	flex-shrink: 0;
+	color: var(--soland-text-muted);
+	font-size: 0.68rem;
+}
+
+.internal-chat__contact-preview {
+	overflow: hidden;
+	margin-top: 2px;
+	color: var(--soland-text-muted);
+	font-size: 0.76rem;
+	font-weight: 400;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.internal-chat__group-form {
+	margin: 8px;
+	border: 1px solid var(--soland-border-subtle);
+	border-radius: 12px;
+	background: var(--soland-surface-111515);
+}
+
+.internal-chat__group-members {
+	display: grid;
+	max-height: 150px;
+	gap: 2px;
+	overflow-y: auto;
+	padding: 3px 0;
+}
+
+.internal-chat__profile-card {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	padding: 10px 16px;
+	border-bottom: 1px solid var(--soland-border-subtle);
+	background: var(--soland-surface-111515);
+}
+
+.internal-chat__profile-avatar {
+	display: grid;
+	width: 48px;
+	height: 48px;
+	flex: 0 0 auto;
+	place-items: center;
+	overflow: hidden;
+	border-radius: 50%;
+	background: var(--soland-surface-18181b);
+	color: var(--soland-accent-text);
+}
+
+.internal-chat__profile-photo {
+	width: 100%;
+	height: 100%;
+	object-fit: cover;
+}
+
+.internal-chat__profile-details {
+	margin-top: 2px;
+	color: var(--soland-text-muted);
+	font-size: 0.76rem;
+}
+
+.internal-chat__avatar {
+	position: relative;
+	display: grid;
+	width: 42px;
+	height: 42px;
+	flex: 0 0 auto;
+	place-items: center;
+	border-radius: 50%;
+	background: var(--soland-surface-18181b);
+	color: var(--soland-accent-text);
+}
+
+.internal-chat__presence {
+	position: absolute;
+	right: 0;
+	bottom: 0;
+	width: 11px;
+	height: 11px;
+	border: 2px solid var(--soland-surface-0a0a0a);
+	border-radius: 50%;
+	background: #71717a;
+}
+
+.internal-chat__presence.is-online {
+	background: #22c55e;
+}
+
+.internal-chat__avatar--group {
+	background: var(--soland-accent-text);
+	color: #102019;
+}
+
+.internal-chat__main {
+	background: var(--soland-surface-08080a);
+}
+
+.internal-chat__header {
+	min-height: 68px;
+	flex-shrink: 0;
+	padding: 10px 16px;
+	border-bottom: 1px solid var(--soland-border-subtle);
+	background: var(--soland-surface-0f1012);
+}
+
+.internal-chat__message-search {
+	flex-shrink: 0;
+	padding: 8px 14px;
+	border-bottom: 1px solid var(--soland-border-subtle);
+	background: var(--soland-surface-0f1012);
+	color: var(--soland-text-muted);
+}
+
+.internal-chat__message-search input {
+	min-width: 0;
+	border: 0;
+	background: transparent;
+	color: var(--soland-text-primary);
+}
+
+.internal-chat__reply-preview {
+	margin-bottom: 7px;
+	border-left: 3px solid var(--soland-accent-text);
+	border-radius: 3px;
+	padding: 5px 8px;
+	background: rgba(0, 0, 0, 0.18);
+}
+
+.internal-chat__clamp-1,
+.internal-chat__file-name,
+.internal-chat__selected-file-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.internal-chat__clamp-2 {
+	display: -webkit-box;
+	overflow: hidden;
+	-webkit-box-orient: vertical;
+	-webkit-line-clamp: 2;
+}
+
+.internal-chat__attachments {
+	margin-top: 6px;
+}
+
+.internal-chat__image-attachment {
+	display: block;
+	max-width: min(320px, 100%);
+	max-height: 280px;
+	border-radius: 8px;
+	object-fit: cover;
+}
+
+.internal-chat__file-attachment {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	max-width: 280px;
+	border-radius: 8px;
+	padding: 8px;
+	background: rgba(0, 0, 0, 0.18);
+	color: inherit;
+}
+
+.internal-chat__file-attachment > p:first-of-type {
+	min-width: 0;
+	flex: 1;
+}
+
+.internal-chat__bubble-actions {
+	margin-top: 3px;
+}
+
+.internal-chat__bubble-actions .internal-chat__time {
+	margin-top: 0;
+}
+
+.internal-chat__delivery {
+	color: rgba(233, 237, 239, 0.62);
+	font-size: 0.72rem;
+}
+
+.internal-chat__delivery--read {
+	color: #53bdeb;
+}
+
+.internal-chat__reaction-action {
+	min-width: 22px;
+	height: 22px;
+	padding: 0 2px;
+	font-size: 0.75rem;
+}
+
+.internal-chat__reaction-action:hover {
+	color: var(--soland-accent-text);
+	background: rgba(255, 255, 255, 0.08);
+}
+
+.internal-chat__tool.is-recording {
+	color: #f87171;
+	background: rgba(248, 113, 113, 0.14);
+}
+
+.internal-chat__audio-attachment {
+	display: block;
+	width: min(320px, 100%);
+	max-width: 100%;
+}
+
+.internal-chat__recording {
+	margin-bottom: 7px;
+	color: #f87171;
+	font-size: 0.78rem;
+}
+
+.internal-chat__success {
+	margin-bottom: 7px;
+	color: #86efac;
+	font-size: 0.78rem;
+}
+
+.internal-chat__success a {
+	margin-left: 4px;
+	color: var(--soland-accent-text);
+	text-decoration: underline;
+}
+
+.internal-chat__reactions {
+	margin-top: 4px;
+}
+
+.internal-chat__reaction {
+	min-height: 22px;
+	border-radius: 999px;
+	padding: 0 7px;
+	font-size: 0.68rem;
+}
+
+.internal-chat__reaction.is-active {
+	border-color: var(--soland-accent-text);
+	background: var(--soland-seasonal-glow, rgba(250, 204, 21, 0.12));
+}
+
+.internal-chat__reply-composer {
+	margin-bottom: 7px;
+	border-left: 3px solid var(--soland-accent-text);
+	border-radius: 6px;
+	padding: 7px 9px;
+	background: var(--soland-surface-18181b);
+}
+
+.internal-chat__selected-files {
+	margin-bottom: 7px;
+}
+
+.internal-chat__error {
+	margin-bottom: 7px;
+	color: #fca5a5;
+	font-size: 0.78rem;
+}
+
+.internal-chat__status {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-top: 3px;
+	color: var(--soland-text-muted);
+	font-size: 0.72rem;
+}
+
+.internal-chat__status span {
+	width: 7px;
+	height: 7px;
+	flex: 0 0 auto;
+	border-radius: 50%;
+	background: #71717a;
+}
+
+.internal-chat__status span.is-online {
+	background: #22c55e;
+	box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.12);
+}
+
+.internal-chat__select,
+.internal-chat__type-select {
+	max-width: 100%;
+	border: 1px solid var(--soland-border-subtle);
+	border-radius: 8px;
+	padding: 8px 10px;
+	background: var(--soland-surface-17191c);
+	color: var(--soland-text-primary);
+	font-size: 0.8rem;
+}
+
+.internal-chat__messages {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 18px clamp(12px, 3vw, 32px);
+	background-color: var(--soland-surface-08080a);
+	background-image: radial-gradient(var(--soland-border-subtle) 0.65px, transparent 0.65px);
+	background-size: 20px 20px;
+	scrollbar-color: var(--soland-surface-52525b) transparent;
+	scrollbar-width: thin;
+}
+
+.internal-chat__messages::-webkit-scrollbar,
+.internal-chat__contact-list::-webkit-scrollbar,
+.internal-chat__quick-options::-webkit-scrollbar {
+	width: 6px;
+	height: 6px;
+}
+
+.internal-chat__messages::-webkit-scrollbar-thumb,
+.internal-chat__contact-list::-webkit-scrollbar-thumb,
+.internal-chat__quick-options::-webkit-scrollbar-thumb {
+	border-radius: 6px;
+	background: var(--soland-surface-52525b);
+}
+
+.internal-chat__empty {
+	height: 100%;
+	min-height: 220px;
+	color: var(--soland-accent-text);
+}
+
+.internal-chat__bubble {
+	max-width: 100%;
+	padding: 8px 10px 6px;
+	border: 1px solid rgba(255, 255, 255, 0.06);
+	border-radius: 4px 13px 13px 13px;
+	background: #202c33;
+	color: #e9edef;
+	box-shadow: 0 1px 1px rgba(0, 0, 0, 0.16);
+}
+
+.internal-chat__bubble--mine {
+	border-color: rgba(255, 255, 255, 0.04);
+	border-radius: 13px 4px 13px 13px;
+	background: #005c4b;
+	color: #f0fdf8;
+}
+
+.internal-chat__bubble--sticker,
+.internal-chat__bubble--mine.internal-chat__bubble--sticker {
+	border: 0;
+	padding: 2px 6px;
+	background: transparent;
+	box-shadow: none;
+}
+
+.internal-chat__sticker {
+	filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.28)) drop-shadow(0 0 1px rgba(255, 255, 255, 0.8));
+	font-size: clamp(56px, 8vw, 78px);
+	line-height: 1.1;
+}
+
+.internal-chat__sticker-image {
+	display: block;
+	width: clamp(100px, 18vw, 150px);
+	height: clamp(100px, 18vw, 150px);
+	object-fit: contain;
+}
+
+.internal-chat__sender {
+	margin-bottom: 3px;
+	color: #53bdeb;
+	font-size: 0.73rem;
+	font-weight: 700;
+}
+
+.internal-chat__type {
+	margin-bottom: 4px;
+	border-radius: 999px;
+	font-size: 0.62rem;
+}
+
+.internal-chat__message-text {
+	overflow-wrap: anywhere;
+	font-size: 0.9rem;
+	line-height: 1.42;
+	white-space: pre-wrap;
+}
+
+.internal-chat__time {
+	margin-top: 3px;
+	color: rgba(233, 237, 239, 0.64);
+	font-size: 0.65rem;
+	text-align: right;
+}
+
+.internal-chat__reference {
+	display: grid;
+	gap: 2px;
+	margin-top: 8px;
+	border-left: 3px solid var(--soland-accent-text);
+	border-radius: 4px;
+	padding: 7px 9px;
+	background: rgba(0, 0, 0, 0.16);
+	font-size: 0.78rem;
+}
+
+.internal-chat__reference a {
+	color: #7dd3fc;
+	font-weight: 600;
+}
+
+.internal-chat__composer {
+	position: relative;
+	z-index: 1;
+	flex-shrink: 0;
+	padding: 10px 14px 12px;
+	border-top: 1px solid var(--soland-border-subtle);
+	background: var(--soland-surface-0f1012);
+}
+
+.internal-chat__sticker-picker {
+	position: absolute;
+	z-index: 5;
+	bottom: calc(100% - 4px);
+	left: 12px;
+	width: min(390px, calc(100% - 24px));
+	max-height: 340px;
+	overflow-y: auto;
+	border: 1px solid var(--soland-border-subtle);
+	border-radius: 14px;
+	padding: 14px;
+	background: var(--soland-surface-111515);
+	box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.internal-chat__sticker-categories {
+	overflow-x: auto;
+	padding-bottom: 3px;
+}
+
+.internal-chat__sticker-categories button {
+	flex-shrink: 0;
+}
+
+.internal-chat__sticker-search {
+	border-color: var(--soland-border-subtle);
+	background: rgba(0, 0, 0, 0.16);
+}
+
+.internal-chat__sticker-grid {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 6px;
+}
+
+.internal-chat__sticker-option {
+	display: grid;
+	width: 100%;
+	min-width: 0;
+	min-height: 76px;
+	place-items: center;
+	align-content: center;
+	gap: 2px;
+	border: 1px solid transparent;
+	border-radius: 12px;
+	padding: 6px 3px;
+	line-height: 1;
+}
+
+.internal-chat__sticker-option-art {
+	font-size: 34px;
+	filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.28));
+	transition: transform 140ms ease;
+}
+
+.internal-chat__sticker-option-image {
+	width: 48px;
+	height: 48px;
+	object-fit: contain;
+	transition: transform 140ms ease;
+}
+
+.internal-chat__sticker-option-label {
+	max-width: 100%;
+	overflow: hidden;
+	color: var(--soland-text-muted);
+	font-size: 0.62rem;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.internal-chat__sticker-option:hover {
+	border-color: var(--soland-border-subtle);
+	background: var(--soland-seasonal-glow, rgba(250, 204, 21, 0.12));
+}
+
+.internal-chat__sticker-option:hover .internal-chat__sticker-option-art {
+	transform: scale(1.16) rotate(-4deg);
+}
+
+.internal-chat__sticker-option:hover .internal-chat__sticker-option-image {
+	transform: scale(1.12) rotate(-4deg);
+}
+
+.internal-chat__sticker-empty {
+	grid-column: 1 / -1;
+	padding: 14px 4px;
+	text-align: center;
+}
+
+.internal-chat__tool {
+	color: var(--soland-text-muted);
+}
+
+.internal-chat__tool:hover {
+	color: var(--soland-accent-text);
+	background: var(--soland-seasonal-glow, rgba(250, 204, 21, 0.1));
+}
+
+.internal-chat__quick-options {
+	max-width: 100%;
+	overflow-x: auto;
+	padding-bottom: 4px;
+}
+
+.internal-chat__input-row {
+	min-width: 0;
+}
+
+.internal-chat__type-select {
+	width: 104px;
+	flex: 0 0 auto;
+	border-radius: 999px;
+}
+
+.internal-chat__input {
+	min-width: 0;
+	height: 44px;
+	border: 1px solid var(--soland-border-subtle);
+	border-radius: 999px;
+	padding: 0 16px;
+	background: var(--soland-surface-08080a);
+	color: var(--soland-text-primary);
+}
+
+.internal-chat__input:focus {
+	border-color: var(--soland-accent-text);
+	box-shadow: 0 0 0 1px var(--soland-accent-text);
+}
+
+.internal-chat__send {
+	width: 44px;
+	height: 44px;
+	min-width: 44px;
+	border-radius: 50%;
+	background: #00a884;
+	color: #ffffff;
+}
+
+.internal-chat__send:hover {
+	background: #06cf9c;
+}
+
+html.light .internal-chat__messages {
+	background-color: #efeae2;
+	background-image: radial-gradient(rgba(15, 23, 42, 0.08) 0.65px, transparent 0.65px);
+}
+
+html.light .internal-chat__bubble {
+	border-color: rgba(15, 23, 42, 0.07);
+	background: #ffffff;
+	color: #1f2937;
+}
+
+html.light .internal-chat__bubble--mine {
+	background: #d9fdd3;
+	color: #1f2937;
+}
+
+html.light .internal-chat__time {
+	color: rgba(31, 41, 55, 0.58);
+}
+
+html.light .internal-chat__reference {
+	background: rgba(15, 23, 42, 0.06);
+}
+
+@media (max-width: 767px) {
+	.internal-chat__contacts {
+		display: none;
+	}
+
+	.internal-chat__header {
+		gap: 8px;
+		padding: 9px 10px;
+	}
+
+	.internal-chat__select {
+		width: 132px;
+		padding: 7px 8px;
+		font-size: 0.72rem;
+	}
+
+	.internal-chat__composer {
+		padding: 8px;
+	}
+
+	.internal-chat__type-select {
+		width: 84px;
+		padding: 8px 6px;
+		font-size: 0.72rem;
+	}
+}
+
+.internal-chat--compact .internal-chat__header {
+	min-height: 58px;
+	padding: 8px 10px;
+}
+
+.internal-chat--compact .internal-chat__messages {
+	padding: 10px;
+}
+
+.internal-chat--compact .internal-chat__composer {
+	padding: 7px 9px;
+}

@@ -14,15 +14,51 @@ type ColorMode = "light" | "dark"
 export type UiAccessibilityPreferences = {
   text_size?: "normal" | "large";
   density?: "comfortable" | "compact";
+  seasonal_theme?: "classic" | "christmas" | "halloween" | "ocean" | "spring";
   reduce_motion?: boolean;
+};
+
+const seasonalThemeColors: Record<
+  Exclude<NonNullable<UiAccessibilityPreferences["seasonal_theme"]>, "classic">,
+  { accent: string; scale: string[] }
+> = {
+  christmas: {
+    accent: "#22c55e",
+    scale: ["#f0fdf4", "#dcfce7", "#22c55e", "#16a34a", "#15803d", "#166534", "#14532d", "#052e16", "#022c22"],
+  },
+  halloween: {
+    accent: "#f97316",
+    scale: ["#fff7ed", "#ffedd5", "#fb923c", "#f97316", "#ea580c", "#c2410c", "#9a3412", "#7c2d12", "#431407"],
+  },
+  ocean: {
+    accent: "#38bdf8",
+    scale: ["#f0f9ff", "#e0f2fe", "#38bdf8", "#0ea5e9", "#0284c7", "#0369a1", "#075985", "#0c4a6e", "#082f49"],
+  },
+  spring: {
+    accent: "#4ade80",
+    scale: ["#f0fdf4", "#dcfce7", "#4ade80", "#22c55e", "#16a34a", "#15803d", "#166534", "#14532d", "#052e16"],
+  },
 };
 
 export function applyUiAccessibilityPreferences(preferences: UiAccessibilityPreferences) {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
+  const seasonalTheme = preferences.seasonal_theme || "classic";
   root.dataset.textSize = preferences.text_size || "normal";
   root.dataset.density = preferences.density || "comfortable";
+  root.dataset.seasonalTheme = seasonalTheme;
   root.dataset.reduceMotion = String(Boolean(preferences.reduce_motion));
+  root.style.removeProperty("--soland-accent-text");
+  for (let step = 100; step <= 900; step += 100) {
+    root.style.removeProperty(`--chakra-colors-yellow-${step}`);
+  }
+  if (seasonalTheme === "classic") return;
+
+  const theme = seasonalThemeColors[seasonalTheme];
+  root.style.setProperty("--soland-accent-text", theme.accent);
+  theme.scale.forEach((color, index) => {
+    root.style.setProperty(`--chakra-colors-yellow-${(index + 1) * 100}`, color);
+  });
 }
 
 interface ThemeContextValue {

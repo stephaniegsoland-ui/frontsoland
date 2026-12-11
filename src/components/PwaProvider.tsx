@@ -28,20 +28,6 @@ export default function PwaProvider({ children }: { children: React.ReactNode })
       navigator.serviceWorker.register("/sw.js").catch((error) => {
         console.error("No se pudo registrar el service worker:", error);
       });
-      window.addEventListener("online", () => {
-        navigator.serviceWorker.ready.then((registration) => {
-          const syncRegistration = registration as ServiceWorkerRegistration & {
-            sync?: { register: (tag: string) => Promise<void> };
-          };
-          if (syncRegistration.sync) {
-            syncRegistration.sync.register("soland-offline-sync").catch(() => {
-              navigator.serviceWorker.controller?.postMessage("soland:sync");
-            });
-          } else {
-            navigator.serviceWorker.controller?.postMessage("soland:sync");
-          }
-        });
-      });
     }
 
     return () => {
@@ -78,7 +64,7 @@ export default function PwaProvider({ children }: { children: React.ReactNode })
           <HStack gap={3}>
             {!online && (
               <Text color="orange.300" fontSize="sm">
-                Sin conexión. Los cambios compatibles se guardarán localmente.
+                Sin conexión. Las operaciones requieren conexión para guardarse.
               </Text>
             )}
             {installPrompt && (

@@ -53,6 +53,8 @@ export async function fetchStockData() {
           id: item.id,
           name: item.name,
           cantidad: Number(item.quantity || 0),
+          minimum_quantity: Number(item.minimum_quantity ?? 5),
+          low_stock: Number(item.quantity || 0) <= Number(item.minimum_quantity ?? 5),
           category: item.category?.name,
           fill: item.category?.color_hex || "#3b82f6",
         }))
@@ -203,5 +205,72 @@ export async function createItemAction(
   } catch (error) {
     console.error("Error en createItemAction:", error);
     return { error: "Error de red al intentar crear el ítem." };
+  }
+}
+
+export async function updateMinimumStockAction(
+  itemId: string,
+  minimumQuantity: number,
+): Promise<ActionState> {
+  const token = (await cookies()).get("access_token")?.value;
+  if (!token) return { error: "No autorizado." };
+  if (!Number.isInteger(minimumQuantity) || minimumQuantity < 0) {
+    return { error: "El mínimo debe ser un entero igual o mayor que cero." };
+  }
+
+  try {
+    const response = await fetch(getApiUrl(`/api/inventary/items/${itemId}/minimum`), {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ minimum_quantity: minimumQuantity }),
+    });
+    if (!response.ok) {
+      return { error: `No se pudo actualizar el mínimo (HTTP ${response.status}).` };
+    }
+    revalidatePath("/dashboard/stock");
+    return { success: true };
+  } catch (error) {
+    console.error("Error actualizando mínimo de inventario:", error);
+    return { error: "Error de conexión al actualizar el mínimo." };
+  }
+}
+
+export async function importInventoryCsvAction(
+  categoryId: number,
+  items: Array<{
+    name: string;
+    quantity: number;
+    minimum_quantity?: number;
+    attribute: Record<string, unknown>;
+  }>,
+): Promise<ActionState> {
+  const token = (await cookies()).get("access_token")?.value;
+  if (!token) return { error: "No autorizado." };
+  if (!Number.isInteger(categoryId) || items.length === 0 || items.length > 500) {
+    return { error: "La importación requiere una categoría y entre 1 y 500 filas válidas." };
+  }
+
+  try {
+    const response = await fetch(getApiUrl("/api/inventary/items/import"), {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ category_id: categoryId, items }),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      return { error: body.detail || `No se pudo importar el CSV (HTTP ${response.status}).` };
+    }
+    revalidatePath(`/dashboard/stock/${categoryId}`);
+    revalidatePath("/dashboard/stock");
+    return { success: true };
+  } catch (error) {
+    console.error("Error importando CSV de inventario:", error);
+    return { error: "Error de conexión al importar el archivo." };
   }
 }

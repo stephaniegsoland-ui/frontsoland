@@ -118,6 +118,14 @@ return (
                   <Text fontSize="xs" color="gray.500" mb={1} ml={1}>Fecha de Registro</Text>
                   <Input name="register_date" type="date" defaultValue={today} bg="var(--soland-surface-black)" border="1px solid" borderColor="whiteAlpha.300" _focus={{ borderColor: "yellow.400", boxShadow: "0 0 0 1px #eab308" }} colorScheme="dark" />
                 </Box>
+                <Box>
+                  <Text fontSize="xs" color="gray.500" mb={1} ml={1}>Intervalo de servicio (km)</Text>
+                  <Input name="service_interval_km" type="number" min={1} placeholder="Ej: 5000" bg="var(--soland-surface-black)" border="1px solid" borderColor="whiteAlpha.300" _focus={{ borderColor: "yellow.400", boxShadow: "0 0 0 1px #eab308" }} />
+                </Box>
+                <Box>
+                  <Text fontSize="xs" color="gray.500" mb={1} ml={1}>Kilometraje del último servicio</Text>
+                  <Input name="last_service_km" type="number" min={0} defaultValue={0} bg="var(--soland-surface-black)" border="1px solid" borderColor="whiteAlpha.300" _focus={{ borderColor: "yellow.400", boxShadow: "0 0 0 1px #eab308" }} />
+                </Box>
               </SimpleGrid>
             </Box>
 

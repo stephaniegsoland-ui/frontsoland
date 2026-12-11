@@ -1,4 +1,5 @@
 import { fetchProcuraData, fetchStockItems } from "@/actions/procura";
+import { fetchSupplierWorkflowData } from "@/actions/operations";
 import { ProcuraClient } from "./ProcuraClient";
 import { getCurrentUser } from "@/actions/auth";
 
@@ -8,6 +9,9 @@ export default async function Page() {
   const stockItems = stockRes.error ? [] : stockRes.items || [];
   const currentUser = user || null;
   const isAdminOrSupervisor = currentUser ? currentUser.is_superuser || currentUser.level <= 2 : false;
+  const supplierData = isAdminOrSupervisor
+    ? await fetchSupplierWorkflowData()
+    : { companies: [], quotes: [], orders: [] };
   const filteredProcuras = currentUser
     ? isAdminOrSupervisor
       ? procuras
@@ -21,6 +25,10 @@ export default async function Page() {
       stockItems={stockItems}
       error={error}
       currentUser={currentUser}
+      supplierCompanies={supplierData.companies}
+      supplierQuotes={supplierData.quotes}
+      purchaseOrders={supplierData.orders}
+      supplierError={"error" in supplierData ? supplierData.error : undefined}
     />
   );
 }

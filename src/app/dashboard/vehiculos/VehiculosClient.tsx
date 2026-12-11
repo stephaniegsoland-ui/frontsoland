@@ -74,9 +74,8 @@ export function VehiculosClient({
   users,
   userLevel,
 }: VehiculosClientProps) {
-  const usersList = Array.isArray(users) ? users : users ? Object.values(users as any) : [];
+  const usersList = Array.isArray(users) ? users : [];
   const safeInitialVehicles = Array.isArray(initialVehicles) ? initialVehicles : [];
-  const safeTypeRecords = Array.isArray(typeRecords) ? typeRecords : [];
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingVehicle, setEditingVehicle] = useState<VehicleRead | null>(
     null,
@@ -93,8 +92,8 @@ export function VehiculosClient({
 
   const getAssignedUserDisplay = (userId: string | null) => {
     if (!userId) return "Sin asignar";
-    const user = usersList.find((u) => (u as UserRead).id === userId);
-    return user ? (user as UserRead).email : "Usuario desconocido";
+    const user = usersList.find((entry) => entry.id === userId);
+    return user ? user.email : "Usuario desconocido";
   };
 
   const router = useRouter();

@@ -61,6 +61,8 @@ export async function createVehicleAction(
   const status = formData.get("status") as string;
   const register_date = formData.get("register_date") as string;
   const user_id = formData.get("user_id") as string;
+  const service_interval_km = formData.get("service_interval_km") as string;
+  const last_service_km = formData.get("last_service_km") as string;
 
   if (!license_plate || !model) {
     return { error: "La placa y el modelo son campos obligatorios." };
@@ -77,6 +79,8 @@ export async function createVehicleAction(
   if (user_id && user_id.trim() !== "") {
     payload.user_id = user_id.trim();
   }
+  if (service_interval_km.trim()) payload.service_interval_km = Number(service_interval_km);
+  if (last_service_km.trim()) payload.last_service_km = Number(last_service_km);
 
   try {
     const res = await fetch(getApiUrl("/api/vehicle/"), {
@@ -124,8 +128,10 @@ export async function updateVehicleAction(
   const status = formData.get("status");
   const km = formData.get("km_actual");
   const model = formData.get("model");
-  const license_plate = formData.get("lincense_plate");
+  const license_plate = formData.get("license_plate");
   const user_id = formData.get("user_id");
+  const serviceInterval = formData.get("service_interval_km");
+  const lastService = formData.get("last_service_km");
 
   if (typeof status === "string" && status) updateData.status = status;
   if (typeof km === "string" && km) updateData.km_actual = Number(km);
@@ -134,6 +140,12 @@ export async function updateVehicleAction(
 
   if (typeof user_id === "string") {
     updateData.user_id = user_id === "" ? null : user_id;
+  }
+  if (typeof serviceInterval === "string" && serviceInterval !== "") {
+    updateData.service_interval_km = Number(serviceInterval);
+  }
+  if (typeof lastService === "string" && lastService !== "") {
+    updateData.last_service_km = Number(lastService);
   }
 
   try {
@@ -399,5 +411,27 @@ export async function fetchLatestVehicleTelemetry() {
   } catch (error) {
     console.error("Error cargando telemetría:", error);
     return { error: "Error de conexión con el servidor.", telemetry: [] };
+  }
+}
+
+export async function completeVehicleServiceAction(vehicleId: string) {
+  const token = (await cookies()).get("access_token")?.value;
+  if (!token) return { error: "No autorizado." };
+  try {
+    const response = await fetch(getApiUrl(`/api/vehicle/maintenance/${vehicleId}/complete`), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({}),
+    });
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      return { error: body.detail || `No se pudo registrar el servicio (HTTP ${response.status}).` };
+    }
+    revalidatePath("/dashboard/vehiculos");
+    revalidatePath("/dashboard/vehiculos/monitor");
+    return { success: true };
+  } catch (error) {
+    console.error("Error registrando mantenimiento del vehículo:", error);
+    return { error: "Error de conexión al registrar el servicio." };
   }
 }

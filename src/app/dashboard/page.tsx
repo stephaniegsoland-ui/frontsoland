@@ -9,7 +9,12 @@ export const dynamic = "force-dynamic";
 export default async function DashboardPage() {
   let user = null;
   let stockData: Awaited<ReturnType<typeof fetchStockData>> = { categorias: [], resumen: { items: [] } };
-  let moduleData: DashboardModuleData = { modules: [], errors: [] };
+  let moduleData: DashboardModuleData = {
+    modules: [],
+    errors: [],
+    pendingApprovals: 0,
+    efficiencyKpis: null,
+  };
 
   try {
     [user, stockData] = await Promise.all([getCurrentUser(), fetchStockData()]);
